@@ -88,6 +88,7 @@
   <!-- 1. LOGIN & SIGN-UP SECTION -->
   <div id="auth-section" class="card">
     <h2>Member Login / Register</h2>
+    <input type="text" id="signup-name" placeholder="Full name (required to register)" />
     <input type="email" id="email" placeholder="Email address" />
     <input type="password" id="password" placeholder="Password (min 6 characters)" />
     <button onclick="signIn()">Log In</button>
@@ -236,7 +237,7 @@
           </select>
           <label for="gallery-caption">Caption / Model Details</label>
           <input type="text" id="gallery-caption" placeholder="e.g. Maiden flight of my 1/4 scale Cub at Newbourne" />
-          <label for="gallery-file">Photo (JPG, PNG, or WebP, max 4 MB)</label>
+          <label for="gallery-file">Photo (Image will be auto-resized)</label>
           <input type="file" id="gallery-file" accept="image/jpeg,image/png,image/webp" />
           <button type="button" onclick="uploadGalleryPhoto()">Upload Photo</button>
           <p id="gallery-message" style="color: green;"></p>
@@ -260,13 +261,15 @@
       <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 10px;">
         <img id="avatar-preview" alt="Profile photo" class="hidden" style="width: 68px; height: 68px; border-radius: 50%; object-fit: cover; border: 1px solid #ccc;" />
         <div style="flex: 1;">
-          <label for="avatar-file">Profile Picture (JPG, PNG, or WebP, max 2 MB)</label>
+          <label for="avatar-file">Profile Picture (Image will be auto-resized)</label>
           <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" />
         </div>
       </div>
       <label for="full-name">Full Name</label>
       <input type="text" id="full-name" placeholder="Enter your full name" />
       <label for="rc-models">My RC Models / Frequencies</label>
+      <label for="member-bio">About Me / Flying Level (visible to club members)</label>
+      <textarea id="member-bio" rows="3" maxlength="400" placeholder="e.g. Learning fixed-wing circuits and looking for A-test training on Sundays"></textarea>
       <input type="text" id="rc-models" placeholder="e.g. 2.4GHz - Traxxas Slash, E-flite Apprentice" />
       <label for="phone-number">Phone Number (private: you &amp; committee only)</label>
       <input type="tel" id="phone-number" placeholder="e.g. 07700 900077" />
@@ -315,7 +318,7 @@
           <textarea id="classified-description" rows="3" placeholder="Condition, what's included, collection at Newbourne..."></textarea>
           <label for="classified-contact">How to Reach You (optional)</label>
           <input type="text" id="classified-contact" placeholder="e.g. Message me in Club Chat or catch me Sunday morning" />
-          <label for="classified-photo">Photo (optional, JPG/PNG/WebP, max 3 MB)</label>
+          <label for="classified-photo">Photo (optional, Image will be auto-resized)</label>
           <input type="file" id="classified-photo" accept="image/jpeg,image/png,image/webp" />
           <button type="button" onclick="createClassified()">Post Listing</button>
           <p id="classified-message" style="color: green;"></p>
@@ -414,7 +417,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v1.1.0 (17/12/2026)';
+    const APP_VERSION = 'v1.2.0 (17/12/2026)';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -519,23 +522,46 @@
       if (session) loadPortal(session.user);
     });
 
+
     window.signUp = async function() {
       const msg = document.getElementById('auth-message');
+      const full_name = document.getElementById('signup-name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      if (!full_name) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter your full name to register.';
+        return;
+      }
+
+      if (!email || password.length < 6) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter a valid email and a password of at least 6 characters.';
+        return;
+      }
+
       msg.style.color = 'blue';
       msg.innerText = 'Creating account...';
 
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      const { data, error } = await db.auth.signUp({ email, password });
+      const { data, error } = await db.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name }
+        }
+      });
 
       if (error) {
         msg.style.color = 'red';
         msg.innerText = error.message;
       } else if (data.user) {
+        document.getElementById('signup-name').value = '';
         msg.style.color = 'green';
-        msg.innerText = 'Account created! You can now log in.';
+        msg.innerText = 'Account created! Once verified, a committee member will review and approve your access.';
       }
     };
+
 
     window.signIn = async function() {
       const email = document.getElementById('email').value;
@@ -605,6 +631,7 @@
 
       document.getElementById('full-name').value = profile.full_name || '';
       document.getElementById('rc-models').value = profile.rc_models || '';
+      document.getElementById('member-bio').value = profile.bio || '';
       document.getElementById('phone-number').value = profile.phone_number || '';
       document.getElementById('bmfa-number').value = profile.bmfa_number || '';
       document.getElementById('bmfa-renewal-date').value = profile.bmfa_renewal_date || '';
@@ -647,6 +674,7 @@
       loadChatPosts();
       startLiveChat();
       startPresenceTracking();
+      refreshUnreadTabBadges();
     }
 
     window.savePendingName = async function() {
@@ -773,6 +801,58 @@
       loadClubInfo();
     };
 
+    async function resizeImageForUpload(file, maxDimension = 1600, quality = 0.82) {
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error('Please choose a photo smaller than 25 MB.');
+      }
+
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read the selected photo.'));
+        reader.readAsDataURL(file);
+      });
+
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Selected file is not a valid image.'));
+        el.src = dataUrl;
+      });
+
+      let width = img.naturalWidth;
+      let height = img.naturalHeight;
+
+      if (width > maxDimension || height > maxDimension) {
+        if (width >= height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          result => (result ? resolve(result) : reject(new Error('Could not compress image.'))),
+          'image/jpeg',
+          quality
+        );
+      });
+
+      return blob;
+    }
+
+
     window.updateProfile = async function() {
       const msg = document.getElementById('save-message');
       msg.style.color = 'blue';
@@ -782,6 +862,7 @@
       const updates = {
         full_name: document.getElementById('full-name').value.trim(),
         rc_models: document.getElementById('rc-models').value.trim(),
+        bio: document.getElementById('member-bio').value.trim(),
         phone_number: document.getElementById('phone-number').value.trim(),
         bmfa_number: document.getElementById('bmfa-number').value.trim(),
         bmfa_renewal_date: document.getElementById('bmfa-renewal-date').value || null,
@@ -792,18 +873,22 @@
       const file = fileInput.files[0];
 
       if (file) {
-        if (file.size > 2 * 1024 * 1024) {
+        let resizedBlob;
+        try {
+          resizedBlob = await resizeImageForUpload(file, 512, 0.85);
+        } catch (err) {
           msg.style.color = 'red';
-          msg.innerText = 'Image must be 2 MB or smaller.';
+          msg.innerText = err.message;
           return;
         }
 
-        const ext = file.name.split('.').pop().toLowerCase();
-        const filePath = `${user.id}/avatar.${ext}`;
-
+        const filePath = `${user.id}/avatar.jpg`;
         const { error: uploadError } = await db.storage
           .from('avatars')
-          .upload(filePath, file, { upsert: true });
+          .upload(filePath, resizedBlob, {
+            upsert: true,
+            contentType: 'image/jpeg'
+          });
 
         if (uploadError) {
           msg.style.color = 'red';
@@ -886,11 +971,14 @@
       if (presenceTimer) return;
       sendPresenceHeartbeat().then(() => loadDirectory());
       presenceTimer = setInterval(() => {
-        sendPresenceHeartbeat().then(() => loadDirectory());
+        sendPresenceHeartbeat().then(() => {
+          loadDirectory();
+          refreshUnreadTabBadges();
+        });
       }, 60 * 1000);
     }
 
-        window.loadDirectory = async function() {
+           window.loadDirectory = async function() {
       const container = document.getElementById('directory-list');
       const filterEl = document.getElementById('directory-filter');
       const selectedFilter = filterEl ? filterEl.value : 'All';
@@ -918,6 +1006,8 @@
       }
 
       filtered.forEach(m => {
+        const displayName = (m.full_name || 'Unnamed Member').trim();
+
         const row = document.createElement('div');
         row.style.display = 'flex';
         row.style.alignItems = 'center';
@@ -925,19 +1015,34 @@
         row.style.padding = '10px 0';
         row.style.borderTop = '1px solid #ddd';
 
-        const img = document.createElement('img');
-        img.style.width = '44px';
-        img.style.height = '44px';
-        img.style.borderRadius = '50%';
-        img.style.objectFit = 'cover';
-        img.style.flexShrink = '0';
-        img.style.background = '#e0e0e0';
-        if (m.avatar_url) img.src = m.avatar_url;
-        img.alt = m.full_name || 'Member photo';
+        let avatarNode;
+        if (m.avatar_url) {
+          avatarNode = document.createElement('img');
+          avatarNode.src = m.avatar_url;
+          avatarNode.alt = displayName;
+          avatarNode.style.width = '44px';
+          avatarNode.style.height = '44px';
+          avatarNode.style.borderRadius = '50%';
+          avatarNode.style.objectFit = 'cover';
+          avatarNode.style.flexShrink = '0';
+        } else {
+          avatarNode = document.createElement('div');
+          avatarNode.style.width = '44px';
+          avatarNode.style.height = '44px';
+          avatarNode.style.borderRadius = '50%';
+          avatarNode.style.background = '#cbd5e1';
+          avatarNode.style.color = '#1e293b';
+          avatarNode.style.fontWeight = 'bold';
+          avatarNode.style.display = 'flex';
+          avatarNode.style.alignItems = 'center';
+          avatarNode.style.justifyContent = 'center';
+          avatarNode.style.flexShrink = '0';
+          avatarNode.innerText = displayName.charAt(0).toUpperCase();
+        }
 
         const info = document.createElement('div');
         const title = document.createElement('strong');
-        title.innerText = `${m.full_name || 'Unnamed Member'} (${m.membership_status})`;
+        title.innerText = `${displayName} (${m.membership_status})`;
         info.appendChild(title);
 
         if (isMemberOnline(m.last_seen_at)) {
@@ -962,6 +1067,31 @@
           info.appendChild(lastSeenLine);
         }
 
+        const clubLine = document.createElement('div');
+        clubLine.style.fontSize = '12px';
+        clubLine.style.color = '#666';
+        clubLine.style.marginTop = '2px';
+
+        if (m.currently_at_club) {
+          clubLine.innerText = 'Last at club: ';
+          const atFieldBadge = document.createElement('span');
+          atFieldBadge.className = 'badge renewal-ok';
+          atFieldBadge.innerText = 'At field now';
+          clubLine.appendChild(atFieldBadge);
+        } else if (m.last_at_club_at) {
+          const clubFormatted = new Date(m.last_at_club_at).toLocaleString('en-GB', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          clubLine.innerText = `Last at club: ${clubFormatted}`;
+        } else {
+          clubLine.innerText = 'Last at club: No visits logged yet';
+        }
+        info.appendChild(clubLine);
+
         appendDateBadgeLine(info, 'Club Renewal', m.renewal_date);
         appendDateBadgeLine(info, 'BMFA Renewal', m.bmfa_renewal_date);
 
@@ -980,11 +1110,22 @@
           info.appendChild(models);
         }
 
-        row.appendChild(img);
+        if (m.bio) {
+          const bioLine = document.createElement('div');
+          bioLine.style.fontSize = '13px';
+          bioLine.style.color = '#333';
+          bioLine.style.marginTop = '4px';
+          bioLine.style.whiteSpace = 'pre-wrap';
+          bioLine.innerText = m.bio;
+          info.appendChild(bioLine);
+        }
+
+        row.appendChild(avatarNode);
         row.appendChild(info);
         container.appendChild(row);
       });
     };
+
 
     async function loadAllMembers() {
       const yearSelect = document.getElementById('payment-year-select');
@@ -1036,6 +1177,16 @@
         const nameEl = document.createElement('strong');
         nameEl.innerText = m.full_name || 'No Name';
         detailsTd.appendChild(nameEl);
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.id = `admin-name-${m.id}`;
+        nameInput.value = m.full_name || '';
+        nameInput.placeholder = 'Enter full name';
+        nameInput.style.margin = '4px 0';
+        nameInput.style.padding = '4px 6px';
+        nameInput.style.fontSize = '12px';
+        detailsTd.appendChild(nameInput);
 
         [
           m.email || '',
@@ -1252,6 +1403,7 @@
     }
 
     window.adminUpdateMember = async function(memberId) {
+      const full_name = document.getElementById(`admin-name-${memberId}`).value.trim() || null;
       const membership_status = document.getElementById(`status-${memberId}`).value;
       const role = document.getElementById(`role-${memberId}`).value;
       const renewal_date = document.getElementById(`renewal-${memberId}`).value || null;
@@ -1263,6 +1415,7 @@
       const { error } = await db
         .from('members')
         .update({
+          full_name,
           membership_status,
           role,
           renewal_date,
@@ -1291,6 +1444,7 @@
       loadDirectory();
       alert('Member updated!');
     };
+
 
         window.loadFieldAttendance = async function() {
       const list = document.getElementById('active-flyers-list');
@@ -1544,6 +1698,7 @@
           { event: '*', schema: 'public', table: 'posts' },
           () => {
             loadChatPosts();
+            refreshUnreadTabBadges();
           }
         )
         .subscribe();
@@ -1782,7 +1937,117 @@
       downloadCSV(`omhc-attendance-${today}.csv`, headers, rows);
     };
 
-        window.showTab = function(tabId) {
+    const TAB_BADGE_LABELS = {
+      'tab-safety': 'Safety & Links',
+      'tab-events': 'Events',
+      'tab-gallery': 'Gallery',
+      'tab-chat': 'Chat',
+      'tab-classifieds': 'Classifieds'
+    };
+
+    const tabSeenCache = {};
+
+    async function markTabSeen(userId, tabId) {
+      if (!userId || !TAB_BADGE_LABELS[tabId]) return;
+
+      const nowIso = new Date().toISOString();
+      tabSeenCache[tabId] = nowIso;
+
+      const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (btn) btn.innerText = TAB_BADGE_LABELS[tabId];
+
+      await db
+        .from('member_tab_reads')
+        .upsert(
+          [{ user_id: userId, tab_id: tabId, last_seen_at: nowIso }],
+          { onConflict: 'user_id,tab_id' }
+        );
+    }
+
+    window.refreshUnreadTabBadges = async function() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const activeBtn = document.querySelector('.tab-btn.active');
+      const activeTabId = activeBtn ? activeBtn.dataset.tab : 'tab-field';
+
+      const { data: savedRows, error } = await db
+        .from('member_tab_reads')
+        .select('tab_id, last_seen_at')
+        .eq('user_id', user.id);
+
+      if (error) return;
+
+      (savedRows || []).forEach(row => {
+        tabSeenCache[row.tab_id] = row.last_seen_at;
+      });
+
+      const nowIso = new Date().toISOString();
+      const missingUpserts = [];
+
+      Object.keys(TAB_BADGE_LABELS).forEach(tabId => {
+        if (!tabSeenCache[tabId] || tabId === activeTabId) {
+          tabSeenCache[tabId] = nowIso;
+          missingUpserts.push({
+            user_id: user.id,
+            tab_id: tabId,
+            last_seen_at: nowIso
+          });
+        }
+      });
+
+      if (missingUpserts.length) {
+        await db
+          .from('member_tab_reads')
+          .upsert(missingUpserts, { onConflict: 'user_id,tab_id' });
+      }
+
+      const since = (tabId) => tabSeenCache[tabId] || nowIso;
+
+      const [chatRes, eventsRes, galleryRes, classifiedsRes, safetyRes] = await Promise.all([
+        db
+          .from('posts')
+          .select('id', { count: 'exact', head: true })
+          .gt('created_at', since('tab-chat'))
+          .neq('user_id', user.id),
+        db
+          .from('club_events')
+          .select('id', { count: 'exact', head: true })
+          .gt('created_at', since('tab-events')),
+        db
+          .from('gallery_photos')
+          .select('id', { count: 'exact', head: true })
+          .gt('created_at', since('tab-gallery'))
+          .neq('user_id', user.id),
+        db
+          .from('classifieds')
+          .select('id', { count: 'exact', head: true })
+          .gt('created_at', since('tab-classifieds'))
+          .neq('user_id', user.id),
+        db
+          .from('shared_safety_notices')
+          .select('id', { count: 'exact', head: true })
+          .gt('created_at', since('tab-safety'))
+      ]);
+
+      const counts = {
+        'tab-chat': chatRes.count || 0,
+        'tab-events': eventsRes.count || 0,
+        'tab-gallery': galleryRes.count || 0,
+        'tab-classifieds': classifiedsRes.count || 0,
+        'tab-safety': safetyRes.count || 0
+      };
+
+      Object.entries(TAB_BADGE_LABELS).forEach(([tabId, label]) => {
+        const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+        if (!btn) return;
+        const n = tabId === activeTabId ? 0 : counts[tabId];
+        btn.innerText = n > 0 ? `${label} (${n})` : label;
+      });
+    };
+
+
+    window.showTab = function(tabId) {
       const pendingCard = document.getElementById('pending-approval-card');
       if (pendingCard && !pendingCard.classList.contains('hidden')) {
         return;
@@ -1797,7 +2062,12 @@
 
       const target = document.getElementById(tabId);
       if (target) target.classList.remove('hidden');
+
+      db.auth.getUser().then(({ data: { user } }) => {
+        if (user) markTabSeen(user.id, tabId);
+      });
     };
+
 
 
     window.loadClubEvents = async function() {
@@ -2687,7 +2957,7 @@
       });
     };
 
-    window.createClassified = async function() {
+       window.createClassified = async function() {
       const msg = document.getElementById('classified-message');
       const listing_type = document.getElementById('classified-type').value;
       const title = document.getElementById('classified-title').value.trim();
@@ -2710,17 +2980,21 @@
 
       let photo_url = null;
       if (file) {
-        if (file.size > 3 * 1024 * 1024) {
+        let resizedBlob;
+        try {
+          resizedBlob = await resizeImageForUpload(file, 1600, 0.82);
+        } catch (err) {
           msg.style.color = 'red';
-          msg.innerText = 'Photo must be 3 MB or smaller.';
+          msg.innerText = err.message;
           return;
         }
 
-        const ext = file.name.split('.').pop().toLowerCase();
-        const filePath = `${user.id}/${Date.now()}.${ext}`;
+        const filePath = `${user.id}/${Date.now()}.jpg`;
         const { error: uploadError } = await db.storage
           .from('classifieds')
-          .upload(filePath, file);
+          .upload(filePath, resizedBlob, {
+            contentType: 'image/jpeg'
+          });
 
         if (uploadError) {
           msg.style.color = 'red';
@@ -3101,24 +3375,28 @@
         return;
       }
 
-      if (file.size > 4 * 1024 * 1024) {
-        msg.style.color = 'red';
-        msg.innerText = 'Photo must be 4 MB or smaller.';
-        return;
-      }
+    let resizedBlob;
+    try {
+      resizedBlob = await resizeImageForUpload(file, 1600, 0.82);
+    } catch (err) {
+      msg.style.color = 'red';
+      msg.innerText = err.message;
+      return;
+    }
 
-      msg.style.color = 'blue';
-      msg.innerText = 'Uploading...';
+    msg.style.color = 'blue';
+    msg.innerText = 'Uploading...';
 
-      const { data: { user } } = await db.auth.getUser();
-      const savedName = document.getElementById('full-name').value.trim();
-      const uploader_name = savedName || user.email;
-      const ext = file.name.split('.').pop().toLowerCase();
-      const storage_path = `${user.id}/${Date.now()}.${ext}`;
+    const { data: { user } } = await db.auth.getUser();
+    const savedName = document.getElementById('full-name').value.trim();
+    const uploader_name = savedName || user.email;
+    const storage_path = `${user.id}/${Date.now()}.jpg`;
 
-      const { error: uploadError } = await db.storage
-        .from('gallery')
-        .upload(storage_path, file);
+    const { error: uploadError } = await db.storage
+      .from('gallery')
+      .upload(storage_path, resizedBlob, {
+        contentType: 'image/jpeg'
+      });
 
       if (uploadError) {
         msg.style.color = 'red';
