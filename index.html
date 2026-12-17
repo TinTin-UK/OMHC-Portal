@@ -1,0 +1,2908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orwell Model Helicopter Club</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f4f6f8;
+      color: #333;
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+    }
+    input, select, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    button {
+      background: #0066cc;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #0052a3; }
+    button.secondary { background: #666; }
+    .hidden { display: none; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid #ddd;
+      vertical-align: top;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      background: #e0e0e0;
+    }
+    .renewal-expired { background: #fdecea; color: #b42318; font-weight: bold; }
+    .renewal-soon { background: #fff4e5; color: #b54708; font-weight: bold; }
+    .renewal-ok { background: #e8f5e9; color: #1b5e20; font-weight: bold; }
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 14px 0 18px;
+    }
+    .tab-btn {
+      width: auto;
+      margin: 0;
+      padding: 8px 14px;
+      background: #e2e8f0;
+      color: #333;
+      border-radius: 6px;
+    }
+    .tab-btn:hover { background: #cbd5e1; }
+    .tab-btn.active {
+      background: #0066cc;
+      color: #fff;
+    } 
+
+ </style>
+</head>
+<body>
+
+  <h1>🛩️ Orwell Model Helicopter Club 🚁</h1>
+
+  <!-- 1. LOGIN & SIGN-UP SECTION -->
+  <div id="auth-section" class="card">
+    <h2>Member Login / Register</h2>
+    <input type="email" id="email" placeholder="Email address" />
+    <input type="password" id="password" placeholder="Password (min 6 characters)" />
+    <button onclick="signIn()">Log In</button>
+    <button class="secondary" onclick="signUp()">Register New Account</button>
+    <p id="auth-message" style="color: red;"></p>
+  </div>
+
+  <!-- 2. LOGGED-IN PORTAL SECTION -->
+  <div id="portal-section" class="hidden">
+    <button class="secondary" onclick="signOut()" style="width: auto; float: right;">Log Out</button>
+    <p>Welcome back! Status: <span id="user-status" class="badge">Loading...</span></p>
+    <nav class="tab-bar" aria-label="Portal sections">
+      <button type="button" class="tab-btn active" data-tab="tab-field" onclick="showTab('tab-field')">Field &amp; Weather</button>
+      <button type="button" class="tab-btn" data-tab="tab-rules" onclick="showTab('tab-rules')">Club Rules</button>
+      <button type="button" class="tab-btn" data-tab="tab-safety" onclick="showTab('tab-safety')">Safety &amp; Links</button>
+      <button type="button" class="tab-btn" data-tab="tab-events" onclick="showTab('tab-events')">Events</button>
+      <button type="button" class="tab-btn" data-tab="tab-gallery" onclick="showTab('tab-gallery')">Gallery</button>
+      <button type="button" class="tab-btn" data-tab="tab-profile" onclick="showTab('tab-profile')">My Profile</button>
+      <button type="button" class="tab-btn" data-tab="tab-chat" onclick="showTab('tab-chat')">Chat</button>
+      <button type="button" class="tab-btn" data-tab="tab-classifieds" onclick="showTab('tab-classifieds')">Classifieds</button>
+      <button type="button" class="tab-btn" data-tab="tab-directory" onclick="showTab('tab-directory')">Directory</button>
+      <button type="button" id="committee-tab-btn" class="tab-btn hidden" data-tab="committee-section" onclick="showTab('committee-section')">Committee</button>
+
+    </nav>
+
+
+    <!-- Weather Card -->
+    <div id="tab-field" class="tab-panel">
+      <div class="card">
+        <h2>🌤️ OMHC, Newbourne / Weather</h2>
+        <div id="weather-box">Loading forecast...</div>
+      </div>
+
+    <!-- Field Attendance Check-In / Check-Out -->
+      <div class="card">
+        <h2>🛫 Who's Flying at Newbourne?</h2>
+        <p id="my-flight-status">Status: Not checked in</p>
+        <label for="checkin-models">Models / Frequencies Today (optional)</label>
+        <input type="text" id="checkin-models" placeholder="e.g. 2.4GHz - E-flite Apprentice" />
+        <button id="btn-check-in" onclick="checkInAtField()">Check In at Field</button>
+        <button id="btn-check-out" class="secondary hidden" onclick="checkOutFromField()">Check Out</button>
+        <p id="flight-message" style="color: red;"></p>
+        <h3>Currently at the Field</h3>
+        <div id="active-flyers-list">Loading...</div>
+      </div>
+    </div>
+ 
+    <!-- Club Information Noticeboard -->
+     <div id="tab-rules" class="tab-panel hidden">
+      <div class="card">
+        <h2>📢 Club Information &amp; Field Rules</h2>
+        <div id="club-info-display" style="white-space: pre-wrap; line-height: 1.6;">Loading club info...</div>
+        <div id="club-info-editor" class="hidden" style="margin-top: 12px; border-top: 1px solid #ddd; padding-top: 10px;">
+          <label for="club-info-input"><strong>Edit Noticeboard (Committee Only)</strong></label>
+          <textarea id="club-info-input" rows="5"></textarea>
+          <button onclick="saveClubInfo()">Save Club Information</button>
+          <p id="club-info-message" style="color: green;"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-safety" class="tab-panel hidden">
+      <div class="card">
+        <h2>🔗 Useful Links</h2>
+        <div id="links-editor" class="hidden" style="margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #ddd;">
+          <h3>Add Link (Committee Only)</h3>
+          <label for="link-title">Title</label>
+          <input type="text" id="link-title" placeholder="e.g. BMFA Achievement Scheme" />
+          <label for="link-url">Web Address (starting with https://)</label>
+          <input type="url" id="link-url" placeholder="Enter full web address" />
+          <label for="link-description">Short Description (optional)</label>
+          <input type="text" id="link-description" placeholder="What members will find there" />
+          <button type="button" onclick="addClubLink()">Add Link</button>
+          <p id="link-message" style="color: green;"></p>
+        </div>
+        <div id="links-list">Loading links...</div>
+      </div>
+
+      <div class="card">
+        <h2>📢 Shared Club Safety Notices</h2>
+        <p style="font-size: 13px; color: #555;">Safety items flagged by the committee for all members to read (reporter details are kept private).</p>
+        <div id="shared-safety-list">Loading notices...</div>
+      </div>
+
+      <div class="card">
+        <h2>⚠️ Report an Incident or Safety Concern</h2>
+        <p style="font-size: 13px; color: #555;">Reports are private and visible only to you and the committee.</p>
+        <label for="report-type">Type</label>
+        <select id="report-type">
+          <option value="Safety Concern">Safety Concern</option>
+          <option value="Near Miss">Near Miss</option>
+          <option value="Incident">Incident</option>
+          <option value="Field Hazard">Field Hazard</option>
+        </select>
+        <label for="report-date">Date</label>
+        <input type="date" id="report-date" />
+        <label for="report-details">What happened / details</label>
+        <textarea id="report-details" rows="4" placeholder="Describe what happened, location on the field, and any immediate action taken..."></textarea>
+        <button type="button" onclick="submitSafetyReport()">Submit Report</button>
+        <p id="report-message" style="color: green;"></p>
+
+        <h3 style="margin-top: 20px;">My Submitted Reports</h3>
+        <div id="my-reports-list">Loading...</div>
+      </div>
+    </div>
+
+    <div id="tab-events" class="tab-panel hidden">
+      <div class="card">
+        <h2>📅 Club Events</h2>
+        <div id="event-editor" class="hidden" style="margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #ddd;">
+          <h3>Create New Event (Committee Only)</h3>
+          <label for="event-title">Event Title</label>
+          <input type="text" id="event-title" placeholder="e.g. Spring Scale Fly-In" />
+          <label for="event-date">Date</label>
+          <input type="date" id="event-date" />
+          <label for="event-time">Start Time (optional)</label>
+          <input type="text" id="event-time" placeholder="e.g. 10:00 AM" />
+          <label for="event-details">Details (optional)</label>
+          <textarea id="event-details" rows="3" placeholder="Briefing time, aircraft classes, BBQ notes..."></textarea>
+          <button type="button" onclick="createClubEvent()">Add Event</button>
+          <p id="event-message" style="color: green;"></p>
+        </div>
+        <div id="events-list">Loading events...</div>
+      </div>
+    </div>
+
+    <div id="tab-gallery" class="tab-panel hidden">
+      <div class="card">
+        <h2>📸 Club Photo Gallery</h2>
+
+        <div style="margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #ddd;">
+          <h3>Upload a Photo</h3>
+          <label for="gallery-category">Category</label>
+          <select id="gallery-category">
+            <option value="Models">Models</option>
+            <option value="Flying Events">Flying Events</option>
+          </select>
+          <label for="gallery-caption">Caption / Model Details</label>
+          <input type="text" id="gallery-caption" placeholder="e.g. Maiden flight of my 1/4 scale Cub at Newbourne" />
+          <label for="gallery-file">Photo (JPG, PNG, or WebP, max 4 MB)</label>
+          <input type="file" id="gallery-file" accept="image/jpeg,image/png,image/webp" />
+          <button type="button" onclick="uploadGalleryPhoto()">Upload Photo</button>
+          <p id="gallery-message" style="color: green;"></p>
+        </div>
+
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+          <button type="button" class="tab-btn active" data-gallery-filter="All" onclick="setGalleryFilter('All')">All</button>
+          <button type="button" class="tab-btn" data-gallery-filter="Models" onclick="setGalleryFilter('Models')">Models</button>
+          <button type="button" class="tab-btn" data-gallery-filter="Flying Events" onclick="setGalleryFilter('Flying Events')">Flying Events</button>
+        </div>
+
+        <div id="gallery-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px;">Loading photos...</div>
+      </div>
+    </div>
+
+
+    <!-- Member's Own Editable Profile (single clean copy) -->
+      <div id="tab-profile" class="tab-panel hidden">    
+      <div class="card">
+      <h2>👤 My Member Details</h2>
+      <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 10px;">
+        <img id="avatar-preview" alt="Profile photo" class="hidden" style="width: 68px; height: 68px; border-radius: 50%; object-fit: cover; border: 1px solid #ccc;" />
+        <div style="flex: 1;">
+          <label for="avatar-file">Profile Picture (JPG, PNG, or WebP, max 2 MB)</label>
+          <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" />
+        </div>
+      </div>
+      <label for="full-name">Full Name</label>
+      <input type="text" id="full-name" placeholder="Enter your full name" />
+      <label for="rc-models">My RC Models / Frequencies</label>
+      <input type="text" id="rc-models" placeholder="e.g. 2.4GHz - Traxxas Slash, E-flite Apprentice" />
+      <label for="phone-number">Phone Number (private: you &amp; committee only)</label>
+      <input type="tel" id="phone-number" placeholder="e.g. 07700 900077" />
+      <label for="bmfa-number">BMFA Number (private: you &amp; committee only)</label>
+      <input type="text" id="bmfa-number" placeholder="e.g. 123456" />
+      <label for="bmfa-renewal-date">BMFA Renewal / Expiry Date</label>
+      <input type="date" id="bmfa-renewal-date" />
+      <label for="emergency-contact">Emergency Contact (private: you &amp; committee only)</label>
+      <input type="text" id="emergency-contact" placeholder="Name &amp; phone number" />
+      <p><strong>Membership Renewal Date:</strong> <span id="renewal-date-display">Not set</span></p>
+      <p><strong>Paid Membership Years:</strong> <span id="paid-years-display">Loading...</span></p>
+      <button onclick="updateProfile()">Save My Details</button>
+      <p id="save-message" style="color: green;"></p>
+    </div>
+</div>
+
+    <!-- Live Club Chat Feed -->
+      <div id="tab-chat" class="tab-panel hidden">    
+      <div class="card">
+      <h2>💬 Club Chat Feed</h2>
+      <textarea id="chat-input" rows="3" placeholder="Share a field update, build question, or weekend meet plan..."></textarea>
+      <button onclick="sendChatPost()">Post Message</button>
+      <button class="secondary" onclick="loadChatPosts()">Refresh Feed</button>
+      <p id="chat-message" style="color: red;"></p>
+      <div id="chat-feed" style="margin-top: 12px;"></div>
+    </div>
+</div>
+
+    <div id="tab-classifieds" class="tab-panel hidden">
+      <div class="card">
+        <h2>🏷️ Club Classifieds (For Sale &amp; Wanted)</h2>
+
+        <div style="margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #ddd;">
+          <h3>Post a Listing</h3>
+          <label for="classified-type">Listing Type</label>
+          <select id="classified-type">
+            <option value="For Sale">For Sale</option>
+            <option value="Wanted">Wanted</option>
+          </select>
+          <label for="classified-title">Item Title</label>
+          <input type="text" id="classified-title" placeholder="e.g. Spektrum DX8 Transmitter" />
+          <label for="classified-price">Price / Budget in £ (optional)</label>
+          <input type="number" id="classified-price" min="0" step="0.01" placeholder="e.g. 120" />
+          <label for="classified-description">Description &amp; Condition</label>
+          <textarea id="classified-description" rows="3" placeholder="Condition, what's included, collection at Newbourne..."></textarea>
+          <label for="classified-contact">How to Reach You (optional)</label>
+          <input type="text" id="classified-contact" placeholder="e.g. Message me in Club Chat or catch me Sunday morning" />
+          <label for="classified-photo">Photo (optional, JPG/PNG/WebP, max 3 MB)</label>
+          <input type="file" id="classified-photo" accept="image/jpeg,image/png,image/webp" />
+          <button type="button" onclick="createClassified()">Post Listing</button>
+          <p id="classified-message" style="color: green;"></p>
+        </div>
+
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+          <button type="button" class="tab-btn active" data-filter="All" onclick="setClassifiedFilter('All')">All</button>
+          <button type="button" class="tab-btn" data-filter="For Sale" onclick="setClassifiedFilter('For Sale')">For Sale</button>
+          <button type="button" class="tab-btn" data-filter="Wanted" onclick="setClassifiedFilter('Wanted')">Wanted</button>
+        </div>
+
+        <div id="classifieds-list">Loading listings...</div>
+      </div>
+    </div>
+
+
+    <!-- Privacy-Safe Member Directory -->
+      <div id="tab-directory" class="tab-panel hidden">    
+      <div class="card">
+      <h2>👥 Club Member Directory</h2>
+      <div id="directory-list">Loading members...</div>
+    </div>
+</div>
+
+    <!-- 3. COMMITTEE ONLY SECTION -->
+      <div id="committee-section" class="card tab-panel hidden" style="border-top: 4px solid #d9534f;">
+      <h2>🛡️ Committee Member Management</h2>
+      <p>Approve new members, update renewal dates, or promote users to the committee.</p>
+      <button class="secondary" onclick="exportMembersCSV()" style="width: auto; padding: 6px 12px;">Export Members CSV</button>
+      <button type="button" class="secondary" onclick="exportPaymentsCSV()" style="width: auto; padding: 6px 12px;">Export Payments CSV</button>
+      <div style="margin: 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <label for="payment-year-select" style="font-size: 13px; font-weight: bold;">Fee Payment Year:</label>
+        <select id="payment-year-select" onchange="loadAllMembers()" style="width: auto; margin: 0;">
+          <option value="2026">2026</option>
+          <option value="2027" selected>2027</option>
+          <option value="2028">2028</option>
+          <option value="2029">2029</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Name / Email</th>
+            <th>Status</th>
+            <th>Role</th>
+            <th>Renewal</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="member-list"></tbody>
+      </table>
+
+            <h3 style="margin-top: 24px;">📋 Field Attendance Log (Committee Only)</h3>
+      <button type="button" class="secondary" onclick="loadFieldLog()" style="width: auto; padding: 6px 12px;">Refresh Log</button>
+      <button type="button" class="secondary" onclick="exportFieldLogCSV()" style="width: auto; padding: 6px 12px;">Export Attendance CSV</button>
+      <table>
+        <thead>
+          <tr>
+            <th>Member / Login</th>
+            <th>Checked In</th>
+            <th>Checked Out</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="field-log-list"></tbody>
+      </table>
+
+      <h3 style="margin-top: 24px;">⚠️ Safety &amp; Incident Reports (Committee Only)</h3>
+      <button type="button" class="secondary" onclick="loadCommitteeReports()" style="width: auto; padding: 6px 12px;">Refresh Reports</button>
+      <button type="button" class="secondary" onclick="exportSafetyReportsCSV()" style="width: auto; padding: 6px 12px;">Export Safety Reports CSV</button>
+      <div id="committee-reports-list" style="margin-top: 10px;">Loading reports...</div>
+    </div>
+
+
+
+
+
+
+
+
+
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://kxgogkpjmrghbqxbmtla.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
+    const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let chatChannel = null;
+    let myActiveSessionId = null;
+
+    function formatUKDate(isoDate) {
+      if (!isoDate) return 'Not set';
+      const [year, month, day] = isoDate.split('-');
+      return `${day}/${month}/${year}`;
+    }
+
+    function getRenewalBadge(isoDate) {
+      if (!isoDate) return { label: 'Not set', css: '' };
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const due = new Date(`${isoDate}T00:00:00`);
+      const daysLeft = Math.round((due - today) / (1000 * 60 * 60 * 24));
+
+      if (daysLeft < 0) {
+        return { label: `Expired (${Math.abs(daysLeft)}d ago)`, css: 'renewal-expired' };
+      }
+      if (daysLeft <= 30) {
+        return { label: daysLeft === 0 ? 'Due today' : `Due in ${daysLeft}d`, css: 'renewal-soon' };
+      }
+      return { label: 'Up to date', css: 'renewal-ok' };
+    }
+
+    function compassDirection(degrees) {
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return dirs[Math.round(degrees / 45) % 8];
+    }
+
+    function getWindBadge(gustMph) {
+      if (gustMph >= 25) {
+        return '<span class="badge renewal-expired">High gusts</span>';
+      }
+      if (gustMph >= 15) {
+        return '<span class="badge renewal-soon">Breezy</span>';
+      }
+      return '<span class="badge renewal-ok">Calm</span>';
+    }
+
+    function renderOwnRenewal(isoDate) {
+      const renewalEl = document.getElementById('renewal-date-display');
+      const badge = getRenewalBadge(isoDate);
+      renewalEl.innerText = isoDate
+        ? `${formatUKDate(isoDate)} (${badge.label})`
+        : 'Not set';
+      renewalEl.className = badge.css ? `badge ${badge.css}` : '';
+    }
+
+    db.auth.getSession().then(({ data: { session } }) => {
+      if (session) loadPortal(session.user);
+    });
+
+    window.signUp = async function() {
+      const msg = document.getElementById('auth-message');
+      msg.style.color = 'blue';
+      msg.innerText = 'Creating account...';
+
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const { data, error } = await db.auth.signUp({ email, password });
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+      } else if (data.user) {
+        msg.style.color = 'green';
+        msg.innerText = 'Account created! You can now log in.';
+      }
+    };
+
+    window.signIn = async function() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        document.getElementById('auth-message').style.color = 'red';
+        document.getElementById('auth-message').innerText = error.message;
+      } else {
+        loadPortal(data.user);
+      }
+    };
+
+    window.signOut = async function() {
+      if (chatChannel) {
+        await db.removeChannel(chatChannel);
+        chatChannel = null;
+      }
+      await db.auth.signOut();
+      location.reload();
+    };
+
+    async function loadPortal(user) {
+      document.getElementById('auth-section').classList.add('hidden');
+      document.getElementById('portal-section').classList.remove('hidden');
+
+      const { data: profile } = await db
+        .from('members')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (profile) {
+        document.getElementById('full-name').value = profile.full_name || '';
+        document.getElementById('rc-models').value = profile.rc_models || '';
+        document.getElementById('phone-number').value = profile.phone_number || '';
+        document.getElementById('bmfa-number').value = profile.bmfa_number || '';
+        document.getElementById('bmfa-renewal-date').value = profile.bmfa_renewal_date || '';
+        document.getElementById('emergency-contact').value = profile.emergency_contact || '';
+        renderOwnRenewal(profile.renewal_date);
+        document.getElementById('user-status').innerText = `${profile.membership_status} (${profile.role})`;
+
+        const avatarEl = document.getElementById('avatar-preview');
+        if (profile.avatar_url) {
+          avatarEl.src = profile.avatar_url;
+          avatarEl.classList.remove('hidden');
+        }
+
+                if (profile.role === 'committee') {
+          document.getElementById('committee-tab-btn').classList.remove('hidden');
+          document.getElementById('club-info-editor').classList.remove('hidden');
+          document.getElementById('event-editor').classList.remove('hidden');
+          document.getElementById('links-editor').classList.remove('hidden');
+          loadCommitteeReports();
+          loadAllMembers();
+          loadFieldLog();
+        }
+
+      }
+
+      loadWeather();
+      loadFieldAttendance();
+      loadClubInfo();
+      loadOwnPayments();
+      loadClubLinks();
+      loadMySafetyReports();
+      loadSharedSafetyNotices();
+      loadClubEvents();
+      loadGalleryPhotos();
+      loadDirectory();
+      loadClassifieds();
+      loadChatPosts();
+      startLiveChat();
+    }
+
+    async function loadWeather() {
+      const box = document.getElementById('weather-box');
+      const lat = 52.052287;
+      const lon = 1.296158;
+      const params = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        current: 'temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m',
+        daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max',
+        wind_speed_unit: 'mph',
+        timezone: 'Europe/London',
+        forecast_days: '5'
+      });
+
+      try {
+        const base = 'https://' + 'api.' + 'open-meteo.com';
+        const res = await fetch(`${base}/v1/forecast?${params.toString()}`);
+        const data = await res.json();
+        const c = data.current;
+
+        let html = `
+          <p>
+            <strong>Right now:</strong> ${c.temperature_2m}°C ·
+            Wind ${c.wind_speed_10m} mph ${compassDirection(c.wind_direction_10m)}
+            (gusts ${c.wind_gusts_10m} mph)
+            ${getWindBadge(c.wind_gusts_10m)}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Temp</th>
+                <th>Rain</th>
+                <th>Max Wind / Gusts</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        data.daily.time.forEach((isoDate, i) => {
+          const [, month, day] = isoDate.split('-');
+          const maxGust = data.daily.wind_gusts_10m_max[i];
+          html += `
+            <tr>
+              <td>${day}/${month}</td>
+              <td>${data.daily.temperature_2m_min[i]}–${data.daily.temperature_2m_max[i]}°C</td>
+              <td>${data.daily.precipitation_probability_max[i]}%</td>
+              <td>${data.daily.wind_speed_10m_max[i]} / ${maxGust} mph ${getWindBadge(maxGust)}</td>
+            </tr>
+          `;
+        });
+
+        html += '</tbody></table>';
+        box.innerHTML = html;
+      } catch (err) {
+        box.innerText = 'Could not load weather forecast: ' + err.message;
+      }
+    }
+
+    window.loadClubInfo = async function() {
+      const display = document.getElementById('club-info-display');
+      const editorInput = document.getElementById('club-info-input');
+
+      const { data, error } = await db
+        .from('club_info')
+        .select('content')
+        .eq('id', 1)
+        .single();
+
+      if (error) {
+        display.innerText = 'Could not load club information: ' + error.message;
+        return;
+      }
+
+      display.innerText = data.content;
+      editorInput.value = data.content;
+    };
+
+    window.saveClubInfo = async function() {
+      const content = document.getElementById('club-info-input').value.trim();
+      const status = document.getElementById('club-info-message');
+
+      const { error } = await db
+        .from('club_info')
+        .update({ content, updated_at: new Date().toISOString() })
+        .eq('id', 1);
+
+      if (error) {
+        status.style.color = 'red';
+        status.innerText = error.message;
+        return;
+      }
+
+      status.style.color = 'green';
+      status.innerText = 'Club information updated!';
+      loadClubInfo();
+    };
+
+    window.updateProfile = async function() {
+      const msg = document.getElementById('save-message');
+      msg.style.color = 'blue';
+      msg.innerText = 'Saving...';
+
+      const { data: { user } } = await db.auth.getUser();
+      const updates = {
+        full_name: document.getElementById('full-name').value.trim(),
+        rc_models: document.getElementById('rc-models').value.trim(),
+        phone_number: document.getElementById('phone-number').value.trim(),
+        bmfa_number: document.getElementById('bmfa-number').value.trim(),
+        bmfa_renewal_date: document.getElementById('bmfa-renewal-date').value || null,
+        emergency_contact: document.getElementById('emergency-contact').value.trim()
+      };
+
+      const fileInput = document.getElementById('avatar-file');
+      const file = fileInput.files[0];
+
+      if (file) {
+        if (file.size > 2 * 1024 * 1024) {
+          msg.style.color = 'red';
+          msg.innerText = 'Image must be 2 MB or smaller.';
+          return;
+        }
+
+        const ext = file.name.split('.').pop().toLowerCase();
+        const filePath = `${user.id}/avatar.${ext}`;
+
+        const { error: uploadError } = await db.storage
+          .from('avatars')
+          .upload(filePath, file, { upsert: true });
+
+        if (uploadError) {
+          msg.style.color = 'red';
+          msg.innerText = 'Photo upload failed: ' + uploadError.message;
+          return;
+        }
+
+        const { data: urlData } = db.storage
+          .from('avatars')
+          .getPublicUrl(filePath);
+
+        updates.avatar_url = `${urlData.publicUrl}?t=${Date.now()}`;
+      }
+
+      const { error } = await db
+        .from('members')
+        .update(updates)
+        .eq('id', user.id);
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      if (updates.avatar_url) {
+        const avatarEl = document.getElementById('avatar-preview');
+        avatarEl.src = updates.avatar_url;
+        avatarEl.classList.remove('hidden');
+        fileInput.value = '';
+      }
+
+      msg.style.color = 'green';
+      msg.innerText = 'Details saved!';
+      loadDirectory();
+      if (!document.getElementById('committee-section').classList.contains('hidden')) {
+        loadAllMembers();
+      }
+    };
+
+
+    function appendDateBadgeLine(parent, labelPrefix, isoDate) {
+      const line = document.createElement('div');
+      line.style.fontSize = '13px';
+      line.style.color = '#555';
+      line.style.marginTop = '3px';
+
+      const text = document.createElement('span');
+      text.innerText = `${labelPrefix}: ${formatUKDate(isoDate)} `;
+      line.appendChild(text);
+
+      const badge = getRenewalBadge(isoDate);
+      if (badge.css) {
+        const span = document.createElement('span');
+        span.className = `badge ${badge.css}`;
+        span.innerText = badge.label;
+        line.appendChild(span);
+      }
+
+      parent.appendChild(line);
+    }
+
+    async function loadDirectory() {
+      const container = document.getElementById('directory-list');
+      const { data: members, error } = await db
+        .from('member_directory')
+        .select('*')
+        .order('full_name', { ascending: true });
+
+      if (error) {
+        container.innerText = 'Could not load directory: ' + error.message;
+        return;
+      }
+
+      container.innerHTML = '';
+      members.forEach(m => {
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.gap = '12px';
+        row.style.padding = '10px 0';
+        row.style.borderTop = '1px solid #ddd';
+
+        const img = document.createElement('img');
+        img.style.width = '44px';
+        img.style.height = '44px';
+        img.style.borderRadius = '50%';
+        img.style.objectFit = 'cover';
+        img.style.flexShrink = '0';
+        img.style.background = '#e0e0e0';
+        if (m.avatar_url) img.src = m.avatar_url;
+        img.alt = m.full_name || 'Member photo';
+
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.innerText = `${m.full_name || 'Unnamed Member'} (${m.membership_status})`;
+        info.appendChild(title);
+
+        appendDateBadgeLine(info, 'Club Renewal', m.renewal_date);
+        appendDateBadgeLine(info, 'BMFA Renewal', m.bmfa_renewal_date);
+
+        if (m.rc_models) {
+          const models = document.createElement('div');
+          models.style.fontSize = '13px';
+          models.style.marginTop = '3px';
+          models.innerText = `Models: ${m.rc_models}`;
+          info.appendChild(models);
+        }
+
+        row.appendChild(img);
+        row.appendChild(info);
+        container.appendChild(row);
+      });
+    }
+
+    async function loadAllMembers() {
+      const yearSelect = document.getElementById('payment-year-select');
+      const selectedYear = Number((yearSelect && yearSelect.value) || 2027);
+
+      const [membersRes, paymentsRes] = await Promise.all([
+        db
+          .from('members')
+          .select('*')
+          .order('renewal_date', { ascending: true, nullsFirst: false }),
+        db
+          .from('membership_payments')
+          .select('*')
+          .eq('membership_year', selectedYear)
+      ]);
+
+      const tbody = document.getElementById('member-list');
+      tbody.innerHTML = '';
+
+      if (membersRes.error) {
+        const errRow = document.createElement('tr');
+        const errCell = document.createElement('td');
+        errCell.colSpan = 5;
+        errCell.innerText = 'Could not load members: ' + membersRes.error.message;
+        errRow.appendChild(errCell);
+        tbody.appendChild(errRow);
+        return;
+      }
+
+      const paymentByMember = new Map();
+      (paymentsRes.data || []).forEach(p => {
+        paymentByMember.set(p.member_id, p);
+      });
+
+      (membersRes.data || []).forEach(m => {
+        const tr = document.createElement('tr');
+
+        const detailsTd = document.createElement('td');
+        const nameEl = document.createElement('strong');
+        nameEl.innerText = m.full_name || 'No Name';
+        detailsTd.appendChild(nameEl);
+
+        [
+          m.email || '',
+          `Phone: ${m.phone_number || 'Not set'}`,
+          `BMFA No: ${m.bmfa_number || 'Not set'}`,
+          `Emergency: ${m.emergency_contact || 'Not set'}`
+        ].forEach(text => {
+          if (!text) return;
+          const line = document.createElement('div');
+          line.style.fontSize = '12px';
+          line.style.color = '#555';
+          line.innerText = text;
+          detailsTd.appendChild(line);
+        });
+
+        // Fee payment status for the selected year (separate from renewal_date)
+        const payment = paymentByMember.get(m.id);
+        const payBox = document.createElement('div');
+        payBox.style.marginTop = '6px';
+
+        const payBadge = document.createElement('span');
+        payBadge.className = payment ? 'badge renewal-ok' : 'badge renewal-soon';
+        if (payment) {
+          const extras = [];
+          if (payment.amount_gbp != null) extras.push(`£${Number(payment.amount_gbp).toFixed(2)}`);
+          if (payment.payment_method) extras.push(payment.payment_method);
+          const extraText = extras.length ? ` · ${extras.join(' · ')}` : '';
+          payBadge.innerText = `${selectedYear} Fee Paid (${formatUKDate(payment.paid_date)}${extraText})`;
+        } else {
+          payBadge.innerText = `${selectedYear} Fee Unpaid`;
+        }
+        payBox.appendChild(payBadge);
+
+        if (!payment) {
+          const payInputs = document.createElement('div');
+          payInputs.style.display = 'flex';
+          payInputs.style.gap = '4px';
+          payInputs.style.flexWrap = 'wrap';
+          payInputs.style.marginTop = '4px';
+
+          const amountInput = document.createElement('input');
+          amountInput.type = 'number';
+          amountInput.min = '0';
+          amountInput.step = '0.01';
+          amountInput.placeholder = '£ Amount';
+          amountInput.id = `pay-amount-${m.id}`;
+          amountInput.style.width = '90px';
+          amountInput.style.margin = '0';
+          amountInput.style.padding = '4px 6px';
+          amountInput.style.fontSize = '11px';
+
+          const methodSel = document.createElement('select');
+          methodSel.id = `pay-method-${m.id}`;
+          methodSel.style.width = 'auto';
+          methodSel.style.margin = '0';
+          methodSel.style.padding = '4px 6px';
+          methodSel.style.fontSize = '11px';
+          ['Bank Transfer', 'Cash', 'Cheque'].forEach(method => {
+            const opt = document.createElement('option');
+            opt.value = method;
+            opt.innerText = method;
+            methodSel.appendChild(opt);
+          });
+
+          payInputs.appendChild(amountInput);
+          payInputs.appendChild(methodSel);
+          payBox.appendChild(payInputs);
+        }
+
+        const payBtn = document.createElement('button');
+        payBtn.type = 'button';
+        payBtn.className = 'secondary';
+        payBtn.style.width = 'auto';
+        payBtn.style.padding = '3px 8px';
+        payBtn.style.fontSize = '11px';
+        payBtn.style.marginTop = '4px';
+        payBtn.innerText = payment ? 'Undo' : `Mark ${selectedYear} Paid`;
+        payBtn.onclick = () => toggleMemberFeePaid(m.id, selectedYear, Boolean(payment));
+        payBox.appendChild(payBtn);
+
+        detailsTd.appendChild(payBox);
+
+
+        const statusTd = document.createElement('td');
+        const statusSel = document.createElement('select');
+        statusSel.id = `status-${m.id}`;
+        ['Pending', 'Active'].forEach(val => {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.innerText = val;
+          if (m.membership_status === val) opt.selected = true;
+          statusSel.appendChild(opt);
+        });
+        statusTd.appendChild(statusSel);
+
+        const roleTd = document.createElement('td');
+        const roleSel = document.createElement('select');
+        roleSel.id = `role-${m.id}`;
+        [
+          { value: 'member', label: 'Member' },
+          { value: 'committee', label: 'Committee' }
+        ].forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.value;
+          opt.innerText = item.label;
+          if (m.role === item.value) opt.selected = true;
+          roleSel.appendChild(opt);
+        });
+        roleTd.appendChild(roleSel);
+
+        const renewalTd = document.createElement('td');
+
+        const clubLabel = document.createElement('div');
+        clubLabel.style.fontSize = '11px';
+        clubLabel.style.fontWeight = 'bold';
+        clubLabel.innerText = 'Club:';
+        renewalTd.appendChild(clubLabel);
+
+        const dateInput = document.createElement('input');
+        dateInput.type = 'date';
+        dateInput.id = `renewal-${m.id}`;
+        dateInput.value = m.renewal_date || '';
+        renewalTd.appendChild(dateInput);
+
+        const clubBadge = getRenewalBadge(m.renewal_date);
+        if (clubBadge.css) {
+          const badgeSpan = document.createElement('span');
+          badgeSpan.className = `badge ${clubBadge.css}`;
+          badgeSpan.style.display = 'inline-block';
+          badgeSpan.style.marginBottom = '6px';
+          badgeSpan.innerText = clubBadge.label;
+          renewalTd.appendChild(badgeSpan);
+        }
+
+        const bmfaLabel = document.createElement('div');
+        bmfaLabel.style.fontSize = '11px';
+        bmfaLabel.style.fontWeight = 'bold';
+        bmfaLabel.style.marginTop = '4px';
+        bmfaLabel.innerText = 'BMFA:';
+        renewalTd.appendChild(bmfaLabel);
+
+        const bmfaInput = document.createElement('input');
+        bmfaInput.type = 'date';
+        bmfaInput.id = `bmfa-renewal-${m.id}`;
+        bmfaInput.value = m.bmfa_renewal_date || '';
+        renewalTd.appendChild(bmfaInput);
+
+        const bmfaBadge = getRenewalBadge(m.bmfa_renewal_date);
+        if (bmfaBadge.css) {
+          const bmfaSpan = document.createElement('span');
+          bmfaSpan.className = `badge ${bmfaBadge.css}`;
+          bmfaSpan.style.display = 'inline-block';
+          bmfaSpan.innerText = bmfaBadge.label;
+          renewalTd.appendChild(bmfaSpan);
+        }
+
+        const actionTd = document.createElement('td');
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.innerText = 'Save';
+        saveBtn.onclick = () => adminUpdateMember(m.id);
+        actionTd.appendChild(saveBtn);
+
+        tr.appendChild(detailsTd);
+        tr.appendChild(statusTd);
+        tr.appendChild(roleTd);
+        tr.appendChild(renewalTd);
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      });
+    }
+
+
+
+    window.adminUpdateMember = async function(memberId) {
+      const membership_status = document.getElementById(`status-${memberId}`).value;
+      const role = document.getElementById(`role-${memberId}`).value;
+      const renewal_date = document.getElementById(`renewal-${memberId}`).value || null;
+      const bmfa_renewal_date = document.getElementById(`bmfa-renewal-${memberId}`).value || null;
+
+      const { error } = await db
+        .from('members')
+        .update({ membership_status, role, renewal_date, bmfa_renewal_date })
+        .eq('id', memberId);
+
+      if (error) {
+        alert('Could not update member: ' + error.message);
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      if (user && user.id === memberId) {
+        renderOwnRenewal(renewal_date);
+        document.getElementById('bmfa-renewal-date').value = bmfa_renewal_date || '';
+      }
+
+      loadAllMembers();
+      loadDirectory();
+      alert('Member updated!');
+    };
+
+
+        window.loadFieldAttendance = async function() {
+      const list = document.getElementById('active-flyers-list');
+      const statusEl = document.getElementById('my-flight-status');
+      const inBtn = document.getElementById('btn-check-in');
+      const outBtn = document.getElementById('btn-check-out');
+      const { data: { user } } = await db.auth.getUser();
+
+      const [activeRes, dirRes] = await Promise.all([
+        db
+          .from('active_field_flyers')
+          .select('*')
+          .order('checked_in_at', { ascending: true }),
+        db
+          .from('member_directory')
+          .select('id, full_name, avatar_url, renewal_date, bmfa_renewal_date')
+      ]);
+
+      if (activeRes.error) {
+        list.innerText = 'Could not load field attendance: ' + activeRes.error.message;
+        return;
+      }
+
+      const memberLookup = new Map();
+      (dirRes.data || []).forEach(m => {
+        memberLookup.set(m.id, m);
+      });
+
+      const active = activeRes.data || [];
+      const mine = active.find(row => user && row.user_id === user.id);
+      myActiveSessionId = mine ? mine.id : null;
+
+      if (mine) {
+        const since = new Date(mine.checked_in_at).toLocaleTimeString('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        statusEl.innerText = `Status: Checked in since ${since}`;
+        inBtn.classList.add('hidden');
+        outBtn.classList.remove('hidden');
+      } else {
+        statusEl.innerText = 'Status: Not checked in';
+        inBtn.classList.remove('hidden');
+        outBtn.classList.add('hidden');
+      }
+
+      list.innerHTML = '';
+      if (!active.length) {
+        list.innerText = 'Nobody is checked in at the field right now.';
+        return;
+      }
+
+      active.forEach(entry => {
+        const profile = memberLookup.get(entry.user_id);
+
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.gap = '10px';
+        row.style.borderTop = '1px solid #ddd';
+        row.style.padding = '8px 0';
+
+        const img = document.createElement('img');
+        img.style.width = '36px';
+        img.style.height = '36px';
+        img.style.borderRadius = '50%';
+        img.style.objectFit = 'cover';
+        img.style.flexShrink = '0';
+        img.style.background = '#d0d7de';
+        img.alt = '';
+        if (profile && profile.avatar_url) {
+          img.src = profile.avatar_url;
+        }
+
+        const info = document.createElement('div');
+        const time = new Date(entry.checked_in_at).toLocaleTimeString('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        const displayName = (profile && profile.full_name) || entry.member_name;
+        const title = document.createElement('strong');
+        title.innerText = `${displayName} · since ${time}`;
+        info.appendChild(title);
+
+        if (profile) {
+          const clubBadge = getRenewalBadge(profile.renewal_date);
+          if (clubBadge.css === 'renewal-expired') {
+            const flag = document.createElement('span');
+            flag.className = 'badge renewal-expired';
+            flag.style.marginLeft = '6px';
+            flag.innerText = 'Club Expired';
+            info.appendChild(flag);
+          }
+
+          const bmfaBadge = getRenewalBadge(profile.bmfa_renewal_date);
+          if (bmfaBadge.css === 'renewal-expired') {
+            const flag = document.createElement('span');
+            flag.className = 'badge renewal-expired';
+            flag.style.marginLeft = '6px';
+            flag.innerText = 'BMFA Expired';
+            info.appendChild(flag);
+          }
+        }
+
+        if (entry.models_brought) {
+          const models = document.createElement('div');
+          models.style.fontSize = '13px';
+          models.style.color = '#555';
+          models.innerText = `Models: ${entry.models_brought}`;
+          info.appendChild(models);
+        }
+
+        row.appendChild(img);
+        row.appendChild(info);
+        list.appendChild(row);
+      });
+    };
+
+
+
+    window.checkInAtField = async function() {
+      const msg = document.getElementById('flight-message');
+      msg.innerText = '';
+
+      if (myActiveSessionId) return;
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const member_name = savedName || user.email;
+      const modelsInput = document.getElementById('checkin-models').value.trim();
+      const profileModels = document.getElementById('rc-models').value.trim();
+      const models_brought = modelsInput || profileModels || null;
+
+      const { error } = await db
+        .from('field_sessions')
+        .insert([{
+          user_id: user.id,
+          member_name,
+          member_email: user.email,
+          models_brought
+        }]);
+
+      if (error) {
+        msg.innerText = error.message;
+        return;
+      }
+
+      document.getElementById('checkin-models').value = '';
+      await loadFieldAttendance();
+      if (!document.getElementById('committee-section').classList.contains('hidden')) {
+        loadFieldLog();
+      }
+    };
+
+    window.checkOutFromField = async function(sessionId) {
+      const targetId = sessionId || myActiveSessionId;
+      if (!targetId) return;
+
+      const { error } = await db
+        .from('field_sessions')
+        .update({ checked_out_at: new Date().toISOString() })
+        .eq('id', targetId);
+
+      if (error) {
+        document.getElementById('flight-message').innerText = error.message;
+        return;
+      }
+
+      await loadFieldAttendance();
+      if (!document.getElementById('committee-section').classList.contains('hidden')) {
+        loadFieldLog();
+      }
+    };
+
+    window.loadFieldLog = async function() {
+      const tbody = document.getElementById('field-log-list');
+      const { data: sessions, error } = await db
+        .from('field_sessions')
+        .select('*')
+        .order('checked_in_at', { ascending: false })
+        .limit(50);
+
+      tbody.innerHTML = '';
+
+      if (error) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.innerText = 'Could not load flight log: ' + error.message;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      sessions.forEach(s => {
+        const tr = document.createElement('tr');
+
+        const whoTd = document.createElement('td');
+        const nameEl = document.createElement('strong');
+        nameEl.innerText = s.member_name;
+        whoTd.appendChild(nameEl);
+
+        const loginEl = document.createElement('div');
+        loginEl.style.fontSize = '12px';
+        loginEl.style.color = '#555';
+        loginEl.innerText = s.member_email;
+        whoTd.appendChild(loginEl);
+
+        if (s.models_brought) {
+          const modelEl = document.createElement('div');
+          modelEl.style.fontSize = '12px';
+          modelEl.style.color = '#555';
+          modelEl.innerText = s.models_brought;
+          whoTd.appendChild(modelEl);
+        }
+
+        const inTd = document.createElement('td');
+        inTd.innerText = new Date(s.checked_in_at).toLocaleString('en-GB');
+
+        const outTd = document.createElement('td');
+        outTd.innerText = s.checked_out_at
+          ? new Date(s.checked_out_at).toLocaleString('en-GB')
+          : 'Still at field';
+
+        const actionTd = document.createElement('td');
+        if (!s.checked_out_at) {
+          const btn = document.createElement('button');
+          btn.className = 'secondary';
+          btn.innerText = 'Sign Out';
+          btn.onclick = () => checkOutFromField(s.id);
+          actionTd.appendChild(btn);
+        } else {
+          actionTd.innerText = 'Done';
+        }
+
+        tr.appendChild(whoTd);
+        tr.appendChild(inTd);
+        tr.appendChild(outTd);
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      });
+    };
+
+    function startLiveChat() {
+      if (chatChannel) return;
+
+      chatChannel = db
+        .channel('club-chat-feed')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'posts' },
+          () => {
+            loadChatPosts();
+          }
+        )
+        .subscribe();
+    }
+
+    window.loadChatPosts = async function() {
+      const feed = document.getElementById('chat-feed');
+      const { data: { user } } = await db.auth.getUser();
+      const isCommittee = !document.getElementById('committee-section').classList.contains('hidden');
+
+      const [postsRes, dirRes] = await Promise.all([
+        db
+          .from('posts')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(30),
+        db
+          .from('member_directory')
+          .select('id, full_name, avatar_url')
+      ]);
+
+      if (postsRes.error) {
+        feed.innerText = 'Could not load posts: ' + postsRes.error.message;
+        return;
+      }
+
+      const memberLookup = new Map();
+      (dirRes.data || []).forEach(m => {
+        memberLookup.set(m.id, m);
+      });
+
+      const posts = postsRes.data || [];
+      feed.innerHTML = '';
+      if (!posts.length) {
+        feed.innerText = 'No messages yet. Say hello to the club!';
+        return;
+      }
+
+      posts.forEach(post => {
+        const profile = memberLookup.get(post.user_id);
+
+        const item = document.createElement('div');
+        item.style.display = 'flex';
+        item.style.alignItems = 'flex-start';
+        item.style.gap = '10px';
+        item.style.borderTop = '1px solid #ddd';
+        item.style.padding = '10px 0';
+
+        const img = document.createElement('img');
+        img.style.width = '36px';
+        img.style.height = '36px';
+        img.style.borderRadius = '50%';
+        img.style.objectFit = 'cover';
+        img.style.flexShrink = '0';
+        img.style.background = '#d0d7de';
+        img.alt = '';
+        if (profile && profile.avatar_url) {
+          img.src = profile.avatar_url;
+        }
+
+        const content = document.createElement('div');
+        content.style.flex = '1';
+
+        const header = document.createElement('strong');
+        const displayName = (profile && profile.full_name) || post.author_name;
+        const when = new Date(post.created_at).toLocaleString('en-GB');
+        header.innerText = `${displayName} · ${when}`;
+
+        const body = document.createElement('p');
+        body.style.margin = '6px 0';
+        body.style.whiteSpace = 'pre-wrap';
+        body.innerText = post.message;
+
+        content.appendChild(header);
+        content.appendChild(body);
+
+        if (user && (post.user_id === user.id || isCommittee)) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary';
+          delBtn.style.width = 'auto';
+          delBtn.style.padding = '4px 10px';
+          delBtn.innerText = 'Delete';
+          delBtn.onclick = () => deleteChatPost(post.id);
+          content.appendChild(delBtn);
+        }
+
+        item.appendChild(img);
+        item.appendChild(content);
+        feed.appendChild(item);
+      });
+    };
+
+
+    window.sendChatPost = async function() {
+      const input = document.getElementById('chat-input');
+      const status = document.getElementById('chat-message');
+      const message = input.value.trim();
+
+      if (!message) {
+        status.innerText = 'Please type a message first.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const author_name = savedName || user.email;
+
+      const { error } = await db
+        .from('posts')
+        .insert([{ user_id: user.id, author_name, message }]);
+
+      if (error) {
+        status.innerText = error.message;
+        return;
+      }
+
+      status.innerText = '';
+      input.value = '';
+      loadChatPosts();
+    };
+
+    window.deleteChatPost = async function(postId) {
+      const { error } = await db
+        .from('posts')
+        .delete()
+        .eq('id', postId);
+
+      if (error) {
+        document.getElementById('chat-message').innerText = error.message;
+        return;
+      }
+
+      loadChatPosts();
+    };
+      function downloadCSV(filename, headers, rows) {
+      const escapeCell = (value) => {
+        const text = value == null ? '' : String(value);
+        // Prefix formula-like values so Excel treats them as plain text
+        const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
+
+      const lines = [
+        headers.map(escapeCell).join(','),
+        ...rows.map(row => row.map(escapeCell).join(','))
+      ];
+
+      // Add a UTF-8 BOM so Excel opens UK characters and emoji cleanly
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
+        type: 'text/csv;charset=utf-8;'
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+     window.exportMembersCSV = async function() {
+      const { data: members, error } = await db
+        .from('members')
+        .select('*')
+        .order('full_name', { ascending: true });
+
+      if (error) {
+        alert('Could not export members: ' + error.message);
+        return;
+      }
+
+      const headers = [
+        'Full Name',
+        'Email',
+        'Status',
+        'Role',
+        'Club Renewal Date',
+        'Phone Number',
+        'BMFA Number',
+        'BMFA Renewal Date',
+        'Emergency Contact',
+        'RC Models'
+      ];
+
+      const rows = members.map(m => [
+        m.full_name || '',
+        m.email || '',
+        m.membership_status || '',
+        m.role || '',
+        formatUKDate(m.renewal_date),
+        m.phone_number || '',
+        m.bmfa_number || '',
+        formatUKDate(m.bmfa_renewal_date),
+        m.emergency_contact || '',
+        m.rc_models || ''
+      ]);
+
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSV(`omhc-members-${today}.csv`, headers, rows);
+    };
+
+
+    window.exportFieldLogCSV = async function() {
+      const { data: sessions, error } = await db
+        .from('field_sessions')
+        .select('*')
+        .order('checked_in_at', { ascending: false });
+
+      if (error) {
+        alert('Could not export attendance log: ' + error.message);
+        return;
+      }
+
+      const headers = [
+        'Member Name',
+        'Login Email',
+        'Models Brought',
+        'Checked In',
+        'Checked Out'
+      ];
+
+      const rows = sessions.map(s => [
+        s.member_name || '',
+        s.member_email || '',
+        s.models_brought || '',
+        new Date(s.checked_in_at).toLocaleString('en-GB'),
+        s.checked_out_at
+          ? new Date(s.checked_out_at).toLocaleString('en-GB')
+          : 'Still at field'
+      ]);
+
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSV(`omhc-attendance-${today}.csv`, headers, rows);
+    };
+
+    window.showTab = function(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.add('hidden');
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+
+      const target = document.getElementById(tabId);
+      if (target) target.classList.remove('hidden');
+    };
+
+    window.loadClubEvents = async function() {
+      const container = document.getElementById('events-list');
+      const { data: { user } } = await db.auth.getUser();
+      const isCommittee = !document.getElementById('event-editor').classList.contains('hidden');
+
+      const [eventsRes, dirRes] = await Promise.all([
+        db
+          .from('club_events')
+          .select('*, event_rsvps(user_id, member_name), event_comments(id, user_id, author_name, comment_text, created_at)')
+          .order('event_date', { ascending: true }),
+        db
+          .from('member_directory')
+          .select('id, full_name, avatar_url')
+      ]);
+
+      if (eventsRes.error) {
+        container.innerText = 'Could not load events: ' + eventsRes.error.message;
+        return;
+      }
+
+      const memberLookup = new Map();
+      (dirRes.data || []).forEach(m => {
+        memberLookup.set(m.id, m);
+      });
+
+      const events = eventsRes.data || [];
+      container.innerHTML = '';
+      if (!events.length) {
+        container.innerText = 'No club events scheduled yet.';
+        return;
+      }
+
+      const now = new Date();
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+      const upcoming = events.filter(ev => ev.event_date >= todayIso);
+      const past = events
+        .filter(ev => ev.event_date < todayIso)
+        .sort((a, b) => b.event_date.localeCompare(a.event_date));
+
+      function buildEventCard(ev, isPast) {
+        const rsvps = ev.event_rsvps || [];
+        const comments = (ev.event_comments || []).slice().sort(
+          (a, b) => new Date(a.created_at) - new Date(b.created_at)
+        );
+        const isGoing = Boolean(user && rsvps.some(r => r.user_id === user.id));
+
+        const card = document.createElement('div');
+        card.style.borderTop = '1px solid #ddd';
+        card.style.padding = '12px 0';
+
+        const heading = document.createElement('strong');
+        const when = ev.event_time
+          ? `${formatUKDate(ev.event_date)} · ${ev.event_time}`
+          : formatUKDate(ev.event_date);
+        heading.innerText = `${ev.title} (${when})`;
+        card.appendChild(heading);
+
+        if (ev.details) {
+          const desc = document.createElement('p');
+          desc.style.margin = '6px 0';
+          desc.style.whiteSpace = 'pre-wrap';
+          desc.innerText = ev.details;
+          card.appendChild(desc);
+        }
+
+        // Attendee list with profile pictures
+        const goingWrap = document.createElement('div');
+        goingWrap.style.margin = '8px 0';
+        const goingLabel = document.createElement('div');
+        goingLabel.style.fontSize = '13px';
+        goingLabel.style.color = '#555';
+        goingLabel.style.marginBottom = '6px';
+        goingLabel.innerText = rsvps.length
+          ? `${isPast ? 'Attended' : 'Going'} (${rsvps.length}):`
+          : (isPast ? 'Attended (0)' : 'Going (0): Be the first to sign up');
+        goingWrap.appendChild(goingLabel);
+
+        if (rsvps.length) {
+          const pills = document.createElement('div');
+          pills.style.display = 'flex';
+          pills.style.flexWrap = 'wrap';
+          pills.style.gap = '8px';
+
+          rsvps.forEach(r => {
+            const profile = memberLookup.get(r.user_id);
+            const pill = document.createElement('span');
+            pill.style.display = 'inline-flex';
+            pill.style.alignItems = 'center';
+            pill.style.gap = '6px';
+            pill.style.background = '#f0f2f5';
+            pill.style.padding = '3px 10px 3px 4px';
+            pill.style.borderRadius = '16px';
+            pill.style.fontSize = '13px';
+
+            const img = document.createElement('img');
+            img.style.width = '24px';
+            img.style.height = '24px';
+            img.style.borderRadius = '50%';
+            img.style.objectFit = 'cover';
+            img.style.background = '#d0d7de';
+            img.alt = '';
+            if (profile && profile.avatar_url) {
+              img.src = profile.avatar_url;
+            }
+
+            const nameSpan = document.createElement('span');
+            nameSpan.innerText = (profile && profile.full_name) || r.member_name;
+
+            pill.appendChild(img);
+            pill.appendChild(nameSpan);
+            pills.appendChild(pill);
+          });
+
+          goingWrap.appendChild(pills);
+        }
+        card.appendChild(goingWrap);
+
+        // Action buttons (RSVP only for upcoming events)
+        if (!isPast) {
+          const rsvpBtn = document.createElement('button');
+          rsvpBtn.type = 'button';
+          rsvpBtn.style.width = 'auto';
+          rsvpBtn.style.padding = '6px 12px';
+          rsvpBtn.style.marginRight = '8px';
+          if (isGoing) {
+            rsvpBtn.className = 'secondary';
+            rsvpBtn.innerText = 'Cancel Attendance';
+          } else {
+            rsvpBtn.innerText = "I'm Going";
+          }
+          rsvpBtn.onclick = () => toggleEventRsvp(ev.id, isGoing);
+          card.appendChild(rsvpBtn);
+        }
+
+        if (isCommittee) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary';
+          delBtn.style.width = 'auto';
+          delBtn.style.padding = '6px 12px';
+          delBtn.innerText = 'Delete Event';
+          delBtn.onclick = () => deleteClubEvent(ev.id);
+          card.appendChild(delBtn);
+        }
+
+        // Comments section
+        const commentsBox = document.createElement('div');
+        commentsBox.style.marginTop = '12px';
+        commentsBox.style.padding = '10px';
+        commentsBox.style.background = '#f8fafc';
+        commentsBox.style.borderRadius = '6px';
+
+        const commentsTitle = document.createElement('div');
+        commentsTitle.style.fontSize = '13px';
+        commentsTitle.style.fontWeight = 'bold';
+        commentsTitle.style.marginBottom = '6px';
+        commentsTitle.innerText = `Comments (${comments.length})`;
+        commentsBox.appendChild(commentsTitle);
+
+        comments.forEach(c => {
+          const cRow = document.createElement('div');
+          cRow.style.borderTop = '1px solid #e2e8f0';
+          cRow.style.padding = '6px 0';
+          cRow.style.fontSize = '13px';
+
+          const profile = memberLookup.get(c.user_id);
+          const author = (profile && profile.full_name) || c.author_name;
+          const whenText = new Date(c.created_at).toLocaleString('en-GB');
+
+          const meta = document.createElement('strong');
+          meta.innerText = `${author} · ${whenText}`;
+          cRow.appendChild(meta);
+
+          const body = document.createElement('div');
+          body.style.margin = '4px 0';
+          body.style.whiteSpace = 'pre-wrap';
+          body.innerText = c.comment_text;
+          cRow.appendChild(body);
+
+          if (user && (c.user_id === user.id || isCommittee)) {
+            const delCommentBtn = document.createElement('button');
+            delCommentBtn.type = 'button';
+            delCommentBtn.className = 'secondary';
+            delCommentBtn.style.width = 'auto';
+            delCommentBtn.style.padding = '3px 8px';
+            delCommentBtn.style.fontSize = '11px';
+            delCommentBtn.innerText = 'Delete';
+            delCommentBtn.onclick = () => deleteEventComment(c.id);
+            cRow.appendChild(delCommentBtn);
+          }
+
+          commentsBox.appendChild(cRow);
+        });
+
+        const inputRow = document.createElement('div');
+        inputRow.style.display = 'flex';
+        inputRow.style.gap = '6px';
+        inputRow.style.marginTop = '8px';
+
+        const commentInput = document.createElement('input');
+        commentInput.type = 'text';
+        commentInput.placeholder = 'Write a comment on this event...';
+        commentInput.style.margin = '0';
+        commentInput.style.flex = '1';
+
+        const postBtn = document.createElement('button');
+        postBtn.type = 'button';
+        postBtn.style.width = 'auto';
+        postBtn.style.margin = '0';
+        postBtn.style.padding = '8px 12px';
+        postBtn.innerText = 'Comment';
+        postBtn.onclick = () => addEventComment(ev.id, commentInput);
+
+        inputRow.appendChild(commentInput);
+        inputRow.appendChild(postBtn);
+        commentsBox.appendChild(inputRow);
+
+        card.appendChild(commentsBox);
+        return card;
+      }
+
+      const upcomingHeading = document.createElement('h3');
+      upcomingHeading.innerText = `Upcoming Events (${upcoming.length})`;
+      container.appendChild(upcomingHeading);
+
+      if (!upcoming.length) {
+        const empty = document.createElement('p');
+        empty.style.color = '#555';
+        empty.innerText = 'No upcoming events scheduled.';
+        container.appendChild(empty);
+      } else {
+        upcoming.forEach(ev => container.appendChild(buildEventCard(ev, false)));
+      }
+
+      const pastHeading = document.createElement('h3');
+      pastHeading.style.marginTop = '22px';
+      pastHeading.innerText = `Past Events (${past.length})`;
+      container.appendChild(pastHeading);
+
+      if (!past.length) {
+        const emptyPast = document.createElement('p');
+        emptyPast.style.color = '#555';
+        emptyPast.innerText = 'No past events yet.';
+        container.appendChild(emptyPast);
+      } else {
+        past.forEach(ev => container.appendChild(buildEventCard(ev, true)));
+      }
+    };
+
+    window.addEventComment = async function(eventId, inputEl) {
+      const comment_text = inputEl.value.trim();
+      if (!comment_text) return;
+
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const savedName = document.getElementById('full-name').value.trim();
+      const author_name = savedName || user.email;
+
+      const { error } = await db
+        .from('event_comments')
+        .insert([{ event_id: eventId, user_id: user.id, author_name, comment_text }]);
+
+      if (error) {
+        alert('Could not post comment: ' + error.message);
+        return;
+      }
+
+      inputEl.value = '';
+      loadClubEvents();
+    };
+
+    window.deleteEventComment = async function(commentId) {
+      const { error } = await db
+        .from('event_comments')
+        .delete()
+        .eq('id', commentId);
+
+      if (error) {
+        alert('Could not delete comment: ' + error.message);
+        return;
+      }
+
+      loadClubEvents();
+    };
+
+    window.createClubEvent = async function() {
+      const msg = document.getElementById('event-message');
+      const title = document.getElementById('event-title').value.trim();
+      const event_date = document.getElementById('event-date').value;
+      const event_time = document.getElementById('event-time').value.trim() || null;
+      const details = document.getElementById('event-details').value.trim() || null;
+
+      if (!title || !event_date) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter both an event title and date.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const { error } = await db
+        .from('club_events')
+        .insert([{ title, event_date, event_time, details, created_by: user.id }]);
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      document.getElementById('event-title').value = '';
+      document.getElementById('event-date').value = '';
+      document.getElementById('event-time').value = '';
+      document.getElementById('event-details').value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Event added!';
+      loadClubEvents();
+    };
+
+    window.toggleEventRsvp = async function(eventId, isCurrentlyGoing) {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      let result;
+      if (isCurrentlyGoing) {
+        result = await db
+          .from('event_rsvps')
+          .delete()
+          .eq('event_id', eventId)
+          .eq('user_id', user.id);
+      } else {
+        const savedName = document.getElementById('full-name').value.trim();
+        const member_name = savedName || user.email;
+        result = await db
+          .from('event_rsvps')
+          .insert([{ event_id: eventId, user_id: user.id, member_name }]);
+      }
+
+      if (result.error) {
+        alert('Could not update attendance: ' + result.error.message);
+        return;
+      }
+
+      loadClubEvents();
+    };
+
+    window.deleteClubEvent = async function(eventId) {
+      const { error } = await db
+        .from('club_events')
+        .delete()
+        .eq('id', eventId);
+
+      if (error) {
+        alert('Could not delete event: ' + error.message);
+        return;
+      }
+
+      loadClubEvents();
+    };
+
+    function isSafeHttpUrl(rawUrl) {
+      try {
+        const parsed = new URL(rawUrl);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        return false;
+      }
+    }
+
+    window.loadClubLinks = async function() {
+      const container = document.getElementById('links-list');
+      const isCommittee = !document.getElementById('links-editor').classList.contains('hidden');
+
+      const { data: links, error } = await db
+        .from('club_links')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        container.innerText = 'Could not load links: ' + error.message;
+        return;
+      }
+
+      container.innerHTML = '';
+      if (!links.length) {
+        container.innerText = 'No links added yet.';
+        return;
+      }
+
+      links.forEach(item => {
+        const row = document.createElement('div');
+        row.style.borderTop = '1px solid #ddd';
+        row.style.padding = '10px 0';
+
+        if (isSafeHttpUrl(item.url)) {
+          const anchor = document.createElement('a');
+          anchor.href = item.url;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          anchor.style.fontWeight = 'bold';
+          anchor.style.color = '#0066cc';
+          anchor.innerText = item.title;
+          row.appendChild(anchor);
+        } else {
+          const label = document.createElement('strong');
+          label.innerText = item.title;
+          row.appendChild(label);
+        }
+
+        if (item.description) {
+          const desc = document.createElement('div');
+          desc.style.fontSize = '13px';
+          desc.style.color = '#555';
+          desc.style.marginTop = '4px';
+          desc.innerText = item.description;
+          row.appendChild(desc);
+        }
+
+        if (isCommittee) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary';
+          delBtn.style.width = 'auto';
+          delBtn.style.padding = '4px 10px';
+          delBtn.style.marginTop = '6px';
+          delBtn.innerText = 'Delete Link';
+          delBtn.onclick = () => deleteClubLink(item.id);
+          row.appendChild(delBtn);
+        }
+
+        container.appendChild(row);
+      });
+    };
+
+    window.addClubLink = async function() {
+      const msg = document.getElementById('link-message');
+      const title = document.getElementById('link-title').value.trim();
+      const url = document.getElementById('link-url').value.trim();
+      const description = document.getElementById('link-description').value.trim() || null;
+
+      if (!title || !isSafeHttpUrl(url)) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter a title and a valid web address starting with https://';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const { error } = await db
+        .from('club_links')
+        .insert([{ title, url, description, created_by: user.id }]);
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      document.getElementById('link-title').value = '';
+      document.getElementById('link-url').value = '';
+      document.getElementById('link-description').value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Link added!';
+      loadClubLinks();
+    };
+
+    window.deleteClubLink = async function(linkId) {
+      const { error } = await db
+        .from('club_links')
+        .delete()
+        .eq('id', linkId);
+
+      if (error) {
+        alert('Could not delete link: ' + error.message);
+        return;
+      }
+
+      loadClubLinks();
+    };
+
+    window.submitSafetyReport = async function() {
+      const msg = document.getElementById('report-message');
+      const report_type = document.getElementById('report-type').value;
+      const incident_date = document.getElementById('report-date').value;
+      const details = document.getElementById('report-details').value.trim();
+
+      if (!incident_date || !details) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter the date and details of the report.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const reporter_name = savedName || user.email;
+
+      const { error } = await db
+        .from('safety_reports')
+        .insert([{
+          user_id: user.id,
+          reporter_name,
+          reporter_email: user.email,
+          report_type,
+          incident_date,
+          details
+        }]);
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      document.getElementById('report-date').value = '';
+      document.getElementById('report-details').value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Report submitted to the committee.';
+      loadMySafetyReports();
+      if (!document.getElementById('links-editor').classList.contains('hidden')) {
+        loadCommitteeReports();
+      }
+    };
+
+    window.loadMySafetyReports = async function() {
+      const container = document.getElementById('my-reports-list');
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const { data: reports, error } = await db
+        .from('safety_reports')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        container.innerText = 'Could not load your reports: ' + error.message;
+        return;
+      }
+
+      container.innerHTML = '';
+      if (!reports.length) {
+        container.innerText = 'You have not submitted any reports.';
+        return;
+      }
+
+      reports.forEach(r => {
+        const row = document.createElement('div');
+        row.style.borderTop = '1px solid #ddd';
+        row.style.padding = '10px 0';
+
+        const header = document.createElement('strong');
+        header.innerText = `${r.report_type} · ${formatUKDate(r.incident_date)} · ${r.status}`;
+        row.appendChild(header);
+
+        const body = document.createElement('p');
+        body.style.margin = '6px 0';
+        body.style.whiteSpace = 'pre-wrap';
+        body.innerText = r.details;
+        row.appendChild(body);
+
+        if (r.committee_notes) {
+          const note = document.createElement('div');
+          note.style.fontSize = '13px';
+          note.style.color = '#555';
+          note.style.whiteSpace = 'pre-wrap';
+          note.innerText = `Committee response: ${r.committee_notes}`;
+          row.appendChild(note);
+        }
+
+        container.appendChild(row);
+      });
+    };
+
+    window.loadSharedSafetyNotices = async function() {
+      const container = document.getElementById('shared-safety-list');
+      const { data: notices, error } = await db
+        .from('shared_safety_notices')
+        .select('*')
+        .order('incident_date', { ascending: false });
+
+      if (error) {
+        container.innerText = 'Could not load safety notices: ' + error.message;
+        return;
+      }
+
+      container.innerHTML = '';
+      if (!notices.length) {
+        container.innerText = 'No safety notices are currently shared with members.';
+        return;
+      }
+
+      notices.forEach(n => {
+        const row = document.createElement('div');
+        row.style.borderTop = '1px solid #ddd';
+        row.style.padding = '10px 0';
+
+        const header = document.createElement('strong');
+        header.innerText = `${n.report_type} · ${formatUKDate(n.incident_date)} · ${n.status}`;
+        row.appendChild(header);
+
+        const body = document.createElement('p');
+        body.style.margin = '6px 0';
+        body.style.whiteSpace = 'pre-wrap';
+        body.innerText = n.details;
+        row.appendChild(body);
+
+        if (n.committee_notes) {
+          const note = document.createElement('div');
+          note.style.fontSize = '13px';
+          note.style.color = '#555';
+          note.style.whiteSpace = 'pre-wrap';
+          note.innerText = `Committee guidance: ${n.committee_notes}`;
+          row.appendChild(note);
+        }
+
+        container.appendChild(row);
+      });
+    };
+
+
+    window.loadCommitteeReports = async function() {
+      const container = document.getElementById('committee-reports-list');
+      const { data: reports, error } = await db
+        .from('safety_reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        container.innerText = 'Could not load reports: ' + error.message;
+        return;
+      }
+
+      container.innerHTML = '';
+      if (!reports.length) {
+        container.innerText = 'No safety reports submitted yet.';
+        return;
+      }
+
+      reports.forEach(r => {
+        const row = document.createElement('div');
+        row.style.borderTop = '1px solid #ddd';
+        row.style.padding = '12px 0';
+
+        const header = document.createElement('strong');
+        header.innerText = `${r.report_type} · ${formatUKDate(r.incident_date)} — ${r.reporter_name} (${r.reporter_email})`;
+        row.appendChild(header);
+
+        const body = document.createElement('p');
+        body.style.margin = '6px 0';
+        body.style.whiteSpace = 'pre-wrap';
+        body.innerText = r.details;
+        row.appendChild(body);
+
+        const statusSel = document.createElement('select');
+        statusSel.id = `report-status-${r.id}`;
+        ['Open', 'Under Review', 'Closed'].forEach(st => {
+          const opt = document.createElement('option');
+          opt.value = st;
+          opt.innerText = st;
+          if (r.status === st) opt.selected = true;
+          statusSel.appendChild(opt);
+        });
+        row.appendChild(statusSel);
+
+        const notesInput = document.createElement('textarea');
+        notesInput.id = `report-notes-${r.id}`;
+        notesInput.rows = 2;
+        notesInput.placeholder = 'Committee action / response (visible to reporter, and to members if shared)';
+        notesInput.value = r.committee_notes || '';
+        row.appendChild(notesInput);
+
+        const shareLabel = document.createElement('label');
+        shareLabel.style.display = 'flex';
+        shareLabel.style.alignItems = 'center';
+        shareLabel.style.gap = '8px';
+        shareLabel.style.margin = '6px 0 10px';
+        shareLabel.style.fontSize = '13px';
+
+        const shareBox = document.createElement('input');
+        shareBox.type = 'checkbox';
+        shareBox.id = `report-share-${r.id}`;
+        shareBox.checked = Boolean(r.share_with_members);
+        shareBox.style.width = 'auto';
+        shareBox.style.margin = '0';
+
+        const shareText = document.createElement('span');
+        shareText.innerText = 'Show on Safety & Links tab for all members (hides reporter name/email)';
+
+        shareLabel.appendChild(shareBox);
+        shareLabel.appendChild(shareText);
+        row.appendChild(shareLabel);
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.style.width = 'auto';
+        saveBtn.style.padding = '6px 12px';
+        saveBtn.innerText = 'Save Update';
+        saveBtn.onclick = () => updateSafetyReport(r.id);
+        row.appendChild(saveBtn);
+
+        container.appendChild(row);
+      });
+    };
+
+    window.updateSafetyReport = async function(reportId) {
+      const status = document.getElementById(`report-status-${reportId}`).value;
+      const committee_notes = document.getElementById(`report-notes-${reportId}`).value.trim() || null;
+      const share_with_members = document.getElementById(`report-share-${reportId}`).checked;
+
+      const { error } = await db
+        .from('safety_reports')
+        .update({ status, committee_notes, share_with_members })
+        .eq('id', reportId);
+
+      if (error) {
+        alert('Could not update report: ' + error.message);
+        return;
+      }
+
+      loadCommitteeReports();
+      loadMySafetyReports();
+      loadSharedSafetyNotices();
+      alert('Safety report updated!');
+    };
+
+
+    let currentClassifiedFilter = 'All';
+
+    window.setClassifiedFilter = function(filterValue) {
+      currentClassifiedFilter = filterValue;
+      document.querySelectorAll('[data-filter]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filterValue);
+      });
+      loadClassifieds();
+    };
+
+    window.loadClassifieds = async function() {
+      const container = document.getElementById('classifieds-list');
+      const { data: { user } } = await db.auth.getUser();
+      const isCommittee = !document.getElementById('committee-tab-btn').classList.contains('hidden');
+
+      let query = db
+        .from('classifieds')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (currentClassifiedFilter !== 'All') {
+        query = query.eq('listing_type', currentClassifiedFilter);
+      }
+
+      const [listingsRes, dirRes] = await Promise.all([
+        query,
+        db.from('member_directory').select('id, full_name, avatar_url')
+      ]);
+
+      if (listingsRes.error) {
+        container.innerText = 'Could not load classifieds: ' + listingsRes.error.message;
+        return;
+      }
+
+      const memberLookup = new Map();
+      (dirRes.data || []).forEach(m => {
+        memberLookup.set(m.id, m);
+      });
+
+      const listings = listingsRes.data || [];
+      container.innerHTML = '';
+      if (!listings.length) {
+        container.innerText = 'No listings match this filter yet.';
+        return;
+      }
+
+      listings.forEach(item => {
+        const profile = memberLookup.get(item.user_id);
+        const isOwner = Boolean(user && item.user_id === user.id);
+        const isClosed = item.status === 'Closed';
+
+        const card = document.createElement('div');
+        card.style.borderTop = '1px solid #ddd';
+        card.style.padding = '12px 0';
+        if (isClosed) card.style.opacity = '0.7';
+
+        const topRow = document.createElement('div');
+        topRow.style.display = 'flex';
+        topRow.style.alignItems = 'center';
+        topRow.style.gap = '8px';
+        topRow.style.flexWrap = 'wrap';
+
+        const typeBadge = document.createElement('span');
+        typeBadge.className = item.listing_type === 'For Sale'
+          ? 'badge renewal-ok'
+          : 'badge renewal-soon';
+        typeBadge.innerText = isClosed
+          ? (item.listing_type === 'For Sale' ? 'Sold' : 'Found')
+          : item.listing_type;
+        topRow.appendChild(typeBadge);
+
+        const titleEl = document.createElement('strong');
+        const priceText = item.price_gbp != null
+          ? ` — £${Number(item.price_gbp).toFixed(2)}`
+          : '';
+        titleEl.innerText = `${item.title}${priceText}`;
+        topRow.appendChild(titleEl);
+        card.appendChild(topRow);
+
+        const sellerRow = document.createElement('div');
+        sellerRow.style.display = 'flex';
+        sellerRow.style.alignItems = 'center';
+        sellerRow.style.gap = '6px';
+        sellerRow.style.margin = '6px 0';
+        sellerRow.style.fontSize = '12px';
+        sellerRow.style.color = '#555';
+
+        const avatar = document.createElement('img');
+        avatar.style.width = '22px';
+        avatar.style.height = '22px';
+        avatar.style.borderRadius = '50%';
+        avatar.style.objectFit = 'cover';
+        avatar.style.background = '#d0d7de';
+        avatar.alt = '';
+        if (profile && profile.avatar_url) avatar.src = profile.avatar_url;
+
+        const sellerText = document.createElement('span');
+        const displayName = (profile && profile.full_name) || item.seller_name;
+        const postedDate = new Date(item.created_at).toLocaleDateString('en-GB');
+        sellerText.innerText = `${displayName} · Posted ${postedDate}`;
+
+        sellerRow.appendChild(avatar);
+        sellerRow.appendChild(sellerText);
+        card.appendChild(sellerRow);
+
+        if (item.photo_url) {
+          const photo = document.createElement('img');
+          photo.src = item.photo_url;
+          photo.alt = item.title;
+          photo.style.maxWidth = '260px';
+          photo.style.maxHeight = '200px';
+          photo.style.borderRadius = '6px';
+          photo.style.objectFit = 'cover';
+          photo.style.margin = '6px 0';
+          photo.style.display = 'block';
+          card.appendChild(photo);
+        }
+
+        const desc = document.createElement('p');
+        desc.style.margin = '6px 0';
+        desc.style.whiteSpace = 'pre-wrap';
+        desc.innerText = item.description;
+        card.appendChild(desc);
+
+        if (item.contact_note) {
+          const contact = document.createElement('div');
+          contact.style.fontSize = '13px';
+          contact.style.color = '#555';
+          contact.style.marginBottom = '6px';
+          contact.innerText = `Contact: ${item.contact_note}`;
+          card.appendChild(contact);
+        }
+
+        if (isOwner || isCommittee) {
+          const statusBtn = document.createElement('button');
+          statusBtn.type = 'button';
+          statusBtn.className = 'secondary';
+          statusBtn.style.width = 'auto';
+          statusBtn.style.padding = '5px 10px';
+          statusBtn.style.marginRight = '8px';
+          statusBtn.innerText = isClosed
+            ? 'Reopen Listing'
+            : (item.listing_type === 'For Sale' ? 'Mark as Sold' : 'Mark as Found');
+          statusBtn.onclick = () => toggleClassifiedStatus(item.id, item.status);
+          card.appendChild(statusBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary';
+          delBtn.style.width = 'auto';
+          delBtn.style.padding = '5px 10px';
+          delBtn.innerText = 'Delete';
+          delBtn.onclick = () => deleteClassified(item.id);
+          card.appendChild(delBtn);
+        }
+
+        container.appendChild(card);
+      });
+    };
+
+    window.createClassified = async function() {
+      const msg = document.getElementById('classified-message');
+      const listing_type = document.getElementById('classified-type').value;
+      const title = document.getElementById('classified-title').value.trim();
+      const rawPrice = document.getElementById('classified-price').value.trim();
+      const description = document.getElementById('classified-description').value.trim();
+      const contact_note = document.getElementById('classified-contact').value.trim() || null;
+      const photoInput = document.getElementById('classified-photo');
+      const file = photoInput.files[0];
+
+      if (!title || !description) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter both an item title and description.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const seller_name = savedName || user.email;
+      const price_gbp = rawPrice !== '' ? Number(rawPrice) : null;
+
+      let photo_url = null;
+      if (file) {
+        if (file.size > 3 * 1024 * 1024) {
+          msg.style.color = 'red';
+          msg.innerText = 'Photo must be 3 MB or smaller.';
+          return;
+        }
+
+        const ext = file.name.split('.').pop().toLowerCase();
+        const filePath = `${user.id}/${Date.now()}.${ext}`;
+        const { error: uploadError } = await db.storage
+          .from('classifieds')
+          .upload(filePath, file);
+
+        if (uploadError) {
+          msg.style.color = 'red';
+          msg.innerText = 'Photo upload failed: ' + uploadError.message;
+          return;
+        }
+
+        const { data: urlData } = db.storage
+          .from('classifieds')
+          .getPublicUrl(filePath);
+        photo_url = urlData.publicUrl;
+      }
+
+      const { error } = await db
+        .from('classifieds')
+        .insert([{
+          user_id: user.id,
+          seller_name,
+          listing_type,
+          title,
+          price_gbp,
+          description,
+          contact_note,
+          photo_url
+        }]);
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      document.getElementById('classified-title').value = '';
+      document.getElementById('classified-price').value = '';
+      document.getElementById('classified-description').value = '';
+      document.getElementById('classified-contact').value = '';
+      photoInput.value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Listing posted!';
+      loadClassifieds();
+    };
+
+    window.toggleClassifiedStatus = async function(listingId, currentStatus) {
+      const nextStatus = currentStatus === 'Closed' ? 'Available' : 'Closed';
+      const { error } = await db
+        .from('classifieds')
+        .update({ status: nextStatus })
+        .eq('id', listingId);
+
+      if (error) {
+        alert('Could not update listing: ' + error.message);
+        return;
+      }
+
+      loadClassifieds();
+    };
+
+    window.deleteClassified = async function(listingId) {
+      const { error } = await db
+        .from('classifieds')
+        .delete()
+        .eq('id', listingId);
+
+      if (error) {
+        alert('Could not delete listing: ' + error.message);
+        return;
+      }
+
+      loadClassifieds();
+    };
+
+    window.exportSafetyReportsCSV = async function() {
+      const { data: reports, error } = await db
+        .from('safety_reports')
+        .select('*')
+        .order('incident_date', { ascending: false });
+
+      if (error) {
+        alert('Could not export safety reports: ' + error.message);
+        return;
+      }
+
+      const headers = [
+        'Incident Date',
+        'Type',
+        'Status',
+        'Shared With Members',
+        'Reporter Name',
+        'Reporter Email',
+        'Details',
+        'Committee Notes',
+        'Submitted At'
+      ];
+
+      const rows = reports.map(r => [
+        formatUKDate(r.incident_date),
+        r.report_type || '',
+        r.status || '',
+        r.share_with_members ? 'Yes' : 'No',
+        r.reporter_name || '',
+        r.reporter_email || '',
+        r.details || '',
+        r.committee_notes || '',
+        new Date(r.created_at).toLocaleString('en-GB')
+      ]);
+
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSV(`omhc-safety-reports-${today}.csv`, headers, rows);
+    };
+
+     window.toggleMemberFeePaid = async function(memberId, membershipYear, isCurrentlyPaid) {
+      if (isCurrentlyPaid) {
+        const { error } = await db
+          .from('membership_payments')
+          .delete()
+          .eq('member_id', memberId)
+          .eq('membership_year', membershipYear);
+
+        if (error) {
+          alert('Could not remove payment record: ' + error.message);
+          return;
+        }
+      } else {
+        const amountEl = document.getElementById(`pay-amount-${memberId}`);
+        const methodEl = document.getElementById(`pay-method-${memberId}`);
+        const rawAmount = amountEl ? amountEl.value.trim() : '';
+        const amount_gbp = rawAmount !== '' ? Number(rawAmount) : null;
+        const payment_method = methodEl ? methodEl.value : 'Bank Transfer';
+
+        if (amount_gbp !== null && (Number.isNaN(amount_gbp) || amount_gbp < 0)) {
+          alert('Please enter a valid £ amount (0 or higher).');
+          return;
+        }
+
+        const { data: { user } } = await db.auth.getUser();
+        const now = new Date();
+        const paid_date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        const { error } = await db
+          .from('membership_payments')
+          .insert([{
+            member_id: memberId,
+            membership_year: membershipYear,
+            paid_date,
+            amount_gbp,
+            payment_method,
+            recorded_by: user ? user.id : null
+          }]);
+
+        if (error) {
+          alert('Could not mark fee as paid: ' + error.message);
+          return;
+        }
+      }
+
+      loadAllMembers();
+      loadOwnPayments();
+    };
+
+    window.exportPaymentsCSV = async function() {
+      const [membersRes, paymentsRes] = await Promise.all([
+        db.from('members').select('id, full_name, email').order('full_name', { ascending: true }),
+        db.from('membership_payments').select('*').order('membership_year', { ascending: false })
+      ]);
+
+      if (membersRes.error || paymentsRes.error) {
+        const err = membersRes.error || paymentsRes.error;
+        alert('Could not export payments: ' + err.message);
+        return;
+      }
+
+      const memberLookup = new Map();
+      (membersRes.data || []).forEach(m => memberLookup.set(m.id, m));
+
+      const headers = [
+        'Membership Year',
+        'Member Name',
+        'Email',
+        'Paid Date',
+        'Amount (£)',
+        'Payment Method'
+      ];
+      const rows = (paymentsRes.data || []).map(p => {
+        const member = memberLookup.get(p.member_id);
+        return [
+          p.membership_year,
+          (member && member.full_name) || '',
+          (member && member.email) || '',
+          formatUKDate(p.paid_date),
+          p.amount_gbp != null ? Number(p.amount_gbp).toFixed(2) : '',
+          p.payment_method || ''
+        ];
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSV(`omhc-fee-payments-${today}.csv`, headers, rows);
+    };
+
+    window.loadOwnPayments = async function() {
+      const container = document.getElementById('paid-years-display');
+      if (!container) return;
+
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      const { data: payments, error } = await db
+        .from('membership_payments')
+        .select('membership_year, paid_date, amount_gbp, payment_method')
+        .eq('member_id', user.id)
+        .order('membership_year', { ascending: false });
+
+      if (error) {
+        container.innerText = 'Could not load payment history';
+        return;
+      }
+
+      container.innerHTML = '';
+      if (!payments || !payments.length) {
+        container.innerText = 'No fee payments recorded yet';
+        return;
+      }
+
+      payments.forEach(p => {
+        const extras = [];
+        if (p.amount_gbp != null) extras.push(`£${Number(p.amount_gbp).toFixed(2)}`);
+        if (p.payment_method) extras.push(p.payment_method);
+        const extraText = extras.length ? ` · ${extras.join(' · ')}` : '';
+
+        const badge = document.createElement('span');
+        badge.className = 'badge renewal-ok';
+        badge.style.display = 'inline-block';
+        badge.style.marginRight = '6px';
+        badge.style.marginBottom = '4px';
+        badge.innerText = `${p.membership_year} (paid ${formatUKDate(p.paid_date)}${extraText})`;
+        container.appendChild(badge);
+      });
+    };
+
+    let currentGalleryFilter = 'All';
+
+    window.setGalleryFilter = function(filterValue) {
+      currentGalleryFilter = filterValue;
+      document.querySelectorAll('[data-gallery-filter]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.galleryFilter === filterValue);
+      });
+      loadGalleryPhotos();
+    };
+
+    window.loadGalleryPhotos = async function() {
+      const grid = document.getElementById('gallery-grid');
+      const { data: { user } } = await db.auth.getUser();
+      const isCommittee = !document.getElementById('committee-tab-btn').classList.contains('hidden');
+
+      let query = db
+        .from('gallery_photos')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(60);
+
+      if (currentGalleryFilter !== 'All') {
+        query = query.eq('category', currentGalleryFilter);
+      }
+
+      const [photosRes, dirRes] = await Promise.all([
+        query,
+        db.from('member_directory').select('id, full_name, avatar_url')
+      ]);
+
+      if (photosRes.error) {
+        grid.innerText = 'Could not load gallery: ' + photosRes.error.message;
+        return;
+      }
+
+      const memberLookup = new Map();
+      (dirRes.data || []).forEach(m => memberLookup.set(m.id, m));
+
+      const photos = photosRes.data || [];
+      grid.innerHTML = '';
+      if (!photos.length) {
+        grid.innerText = 'No photos in this category yet.';
+        return;
+      }
+
+      photos.forEach(item => {
+        const profile = memberLookup.get(item.user_id);
+        const isOwner = Boolean(user && item.user_id === user.id);
+
+        const tile = document.createElement('div');
+        tile.style.border = '1px solid #ddd';
+        tile.style.borderRadius = '8px';
+        tile.style.overflow = 'hidden';
+        tile.style.background = '#fff';
+
+        const link = document.createElement('a');
+        link.href = item.photo_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+
+        const img = document.createElement('img');
+        img.src = item.photo_url;
+        img.alt = item.caption;
+        img.loading = 'lazy';
+        img.style.width = '100%';
+        img.style.height = '170px';
+        img.style.objectFit = 'cover';
+        img.style.display = 'block';
+        link.appendChild(img);
+        tile.appendChild(link);
+
+        const meta = document.createElement('div');
+        meta.style.padding = '10px';
+
+        const catBadge = document.createElement('span');
+        catBadge.className = 'badge';
+        catBadge.innerText = item.category;
+        meta.appendChild(catBadge);
+
+        const caption = document.createElement('div');
+        caption.style.margin = '6px 0';
+        caption.style.fontSize = '13px';
+        caption.style.fontWeight = 'bold';
+        caption.innerText = item.caption;
+        meta.appendChild(caption);
+
+        const byRow = document.createElement('div');
+        byRow.style.display = 'flex';
+        byRow.style.alignItems = 'center';
+        byRow.style.gap = '6px';
+        byRow.style.fontSize = '12px';
+        byRow.style.color = '#555';
+
+        const avatar = document.createElement('img');
+        avatar.style.width = '20px';
+        avatar.style.height = '20px';
+        avatar.style.borderRadius = '50%';
+        avatar.style.objectFit = 'cover';
+        avatar.style.background = '#d0d7de';
+        avatar.alt = '';
+        if (profile && profile.avatar_url) avatar.src = profile.avatar_url;
+
+        const who = document.createElement('span');
+        const displayName = (profile && profile.full_name) || item.uploader_name;
+        const dateText = new Date(item.created_at).toLocaleDateString('en-GB');
+        who.innerText = `${displayName} · ${dateText}`;
+
+        byRow.appendChild(avatar);
+        byRow.appendChild(who);
+        meta.appendChild(byRow);
+
+        if (isOwner || isCommittee) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary';
+          delBtn.style.width = 'auto';
+          delBtn.style.padding = '4px 10px';
+          delBtn.style.fontSize = '11px';
+          delBtn.style.marginTop = '8px';
+          delBtn.innerText = 'Delete';
+          delBtn.onclick = () => deleteGalleryPhoto(item.id, item.storage_path);
+          meta.appendChild(delBtn);
+        }
+
+        tile.appendChild(meta);
+        grid.appendChild(tile);
+      });
+    };
+
+    window.uploadGalleryPhoto = async function() {
+      const msg = document.getElementById('gallery-message');
+      const category = document.getElementById('gallery-category').value;
+      const caption = document.getElementById('gallery-caption').value.trim();
+      const fileInput = document.getElementById('gallery-file');
+      const file = fileInput.files[0];
+
+      if (!caption || !file) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please add a caption and choose a photo.';
+        return;
+      }
+
+      if (file.size > 4 * 1024 * 1024) {
+        msg.style.color = 'red';
+        msg.innerText = 'Photo must be 4 MB or smaller.';
+        return;
+      }
+
+      msg.style.color = 'blue';
+      msg.innerText = 'Uploading...';
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const uploader_name = savedName || user.email;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const storage_path = `${user.id}/${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await db.storage
+        .from('gallery')
+        .upload(storage_path, file);
+
+      if (uploadError) {
+        msg.style.color = 'red';
+        msg.innerText = 'Upload failed: ' + uploadError.message;
+        return;
+      }
+
+      const { data: urlData } = db.storage
+        .from('gallery')
+        .getPublicUrl(storage_path);
+
+      const { error } = await db
+        .from('gallery_photos')
+        .insert([{
+          user_id: user.id,
+          uploader_name,
+          category,
+          caption,
+          photo_url: urlData.publicUrl,
+          storage_path
+        }]);
+
+      if (error) {
+        await db.storage.from('gallery').remove([storage_path]);
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      document.getElementById('gallery-caption').value = '';
+      fileInput.value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Photo uploaded!';
+      loadGalleryPhotos();
+    };
+
+    window.deleteGalleryPhoto = async function(photoId, storagePath) {
+      const { error } = await db
+        .from('gallery_photos')
+        .delete()
+        .eq('id', photoId);
+
+      if (error) {
+        alert('Could not delete photo: ' + error.message);
+        return;
+      }
+
+      if (storagePath) {
+        await db.storage.from('gallery').remove([storagePath]);
+      }
+
+      loadGalleryPhotos();
+    };
+
+
+   </script>
+</body>
+</html>
