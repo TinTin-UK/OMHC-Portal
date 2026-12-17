@@ -93,6 +93,7 @@
     <button onclick="signIn()">Log In</button>
     <button class="secondary" onclick="signUp()">Register New Account</button>
     <p id="auth-message" style="color: red;"></p>
+    <p style="font-size: 12px; color: #666; text-align: center; margin-top: 12px;">Version: <strong id="login-app-version"></strong></p>
   </div>
 
   <!-- 2. LOGGED-IN PORTAL SECTION -->
@@ -277,6 +278,7 @@
       <input type="text" id="emergency-contact" placeholder="Name &amp; phone number" />
       <p><strong>Membership Renewal Date:</strong> <span id="renewal-date-display">Not set</span></p>
       <p><strong>Paid Membership Years:</strong> <span id="paid-years-display">Loading...</span></p>
+      <p><strong>BMFA Achievements:</strong> <span id="bmfa-achievements-display">None recorded</span></p>
       <button onclick="updateProfile()">Save My Details</button>
       <p id="save-message" style="color: green;"></p>
     </div>
@@ -334,6 +336,13 @@
       <div id="tab-directory" class="tab-panel hidden">    
       <div class="card">
       <h2>👥 Club Member Directory</h2>
+      <div style="margin-bottom: 10px;">
+        <label for="directory-filter" style="font-size: 13px; font-weight: bold;">Filter members</label>
+        <select id="directory-filter" onchange="loadDirectory()" style="width: auto; margin-left: 6px;">
+          <option value="All">All members</option>
+          <option value="Online">Online now</option>
+        </select>
+      </div>
       <div id="directory-list">Loading members...</div>
     </div>
 </div>
@@ -341,6 +350,7 @@
     <!-- 3. COMMITTEE ONLY SECTION -->
       <div id="committee-section" class="card tab-panel hidden" style="border-top: 4px solid #d9534f;">
       <h2>🛡️ Committee Member Management</h2>
+      <p style="font-size: 12px; color: #666; margin-top: -6px;">Running build: <strong id="committee-app-version"></strong></p>
       <p>Approve new members, update renewal dates, or promote users to the committee.</p>
       <button class="secondary" onclick="exportMembersCSV()" style="width: auto; padding: 6px 12px;">Export Members CSV</button>
       <button type="button" class="secondary" onclick="exportPaymentsCSV()" style="width: auto; padding: 6px 12px;">Export Payments CSV</button>
@@ -387,6 +397,7 @@
       <div id="committee-reports-list" style="margin-top: 10px;">Loading reports...</div>
     </div>
 
+  <footer id="app-version" style="text-align: center; font-size: 12px; color: #666; margin: 20px 0;"></footer>
 
 
 
@@ -403,6 +414,57 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const APP_VERSION = 'v1.1.0 (17/12/2026)';
+    document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
+
+    const loginVersionEl = document.getElementById('login-app-version');
+    if (loginVersionEl) loginVersionEl.innerText = APP_VERSION;
+
+    const committeeVersionEl = document.getElementById('committee-app-version');
+    if (committeeVersionEl) committeeVersionEl.innerText = APP_VERSION;
+
+    const BMFA_ACHIEVEMENTS = [
+      'Fixed Wing A',
+      'Fixed Wing B',
+      'Helicopter A',
+      'Helicopter B',
+      'Club Instructor',
+      'Area Chief Instructor',
+      'Club Examiner',
+      'Area Chief Examiner'
+    ];
+
+    function renderAchievementBadges(container, list, emptyText) {
+      container.innerHTML = '';
+      const items = Array.isArray(list) ? list : [];
+      if (!items.length) {
+        container.innerText = emptyText;
+        return;
+      }
+      items.forEach(name => {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.style.display = 'inline-block';
+        badge.style.background = '#e0f2fe';
+        badge.style.color = '#0369a1';
+        badge.style.marginRight = '5px';
+        badge.style.marginBottom = '4px';
+        badge.innerText = name;
+        container.appendChild(badge);
+      });
+    }
+
+    const dirFilterEl = document.getElementById('directory-filter');
+    if (dirFilterEl) {
+      BMFA_ACHIEVEMENTS.forEach(ach => {
+        const opt = document.createElement('option');
+        opt.value = ach;
+        opt.innerText = ach;
+        dirFilterEl.appendChild(opt);
+      });
+    }
+
+    let presenceTimer = null;
     let chatChannel = null;
     let myActiveSessionId = null;
 
@@ -493,6 +555,17 @@
         await db.removeChannel(chatChannel);
         chatChannel = null;
       }
+      if (presenceTimer) {
+        clearInterval(presenceTimer);
+        presenceTimer = null;
+      }
+      const { data: { user } } = await db.auth.getUser();
+      if (user) {
+        await db
+          .from('members')
+          .update({ last_seen_at: new Date(Date.now() - 4 * 60 * 1000).toISOString() })
+          .eq('id', user.id);
+      }
       await db.auth.signOut();
       location.reload();
     };
@@ -538,6 +611,12 @@
       document.getElementById('emergency-contact').value = profile.emergency_contact || '';
       renderOwnRenewal(profile.renewal_date);
 
+      renderAchievementBadges(
+        document.getElementById('bmfa-achievements-display'),
+        profile.bmfa_achievements,
+        'None recorded'
+      );
+
       const avatarEl = document.getElementById('avatar-preview');
       if (profile.avatar_url) {
         avatarEl.src = profile.avatar_url;
@@ -567,6 +646,7 @@
       loadClassifieds();
       loadChatPosts();
       startLiveChat();
+      startPresenceTracking();
     }
 
     window.savePendingName = async function() {
@@ -786,8 +866,35 @@
       parent.appendChild(line);
     }
 
-    async function loadDirectory() {
+    function isMemberOnline(lastSeenIso) {
+      if (!lastSeenIso) return false;
+      const ageMs = Date.now() - new Date(lastSeenIso).getTime();
+      return ageMs >= 0 && ageMs <= 3 * 60 * 1000;
+    }
+
+    async function sendPresenceHeartbeat() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return;
+
+      await db
+        .from('members')
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq('id', user.id);
+    }
+
+    function startPresenceTracking() {
+      if (presenceTimer) return;
+      sendPresenceHeartbeat().then(() => loadDirectory());
+      presenceTimer = setInterval(() => {
+        sendPresenceHeartbeat().then(() => loadDirectory());
+      }, 60 * 1000);
+    }
+
+        window.loadDirectory = async function() {
       const container = document.getElementById('directory-list');
+      const filterEl = document.getElementById('directory-filter');
+      const selectedFilter = filterEl ? filterEl.value : 'All';
+
       const { data: members, error } = await db
         .from('member_directory')
         .select('*')
@@ -798,8 +905,19 @@
         return;
       }
 
+      const filtered = (members || []).filter(m => {
+        if (selectedFilter === 'All') return true;
+        if (selectedFilter === 'Online') return isMemberOnline(m.last_seen_at);
+        return Array.isArray(m.bmfa_achievements) && m.bmfa_achievements.includes(selectedFilter);
+      });
+
       container.innerHTML = '';
-      members.forEach(m => {
+      if (!filtered.length) {
+        container.innerText = 'No members match this filter.';
+        return;
+      }
+
+      filtered.forEach(m => {
         const row = document.createElement('div');
         row.style.display = 'flex';
         row.style.alignItems = 'center';
@@ -822,8 +940,37 @@
         title.innerText = `${m.full_name || 'Unnamed Member'} (${m.membership_status})`;
         info.appendChild(title);
 
+        if (isMemberOnline(m.last_seen_at)) {
+          const onlineBadge = document.createElement('span');
+          onlineBadge.className = 'badge renewal-ok';
+          onlineBadge.style.marginLeft = '6px';
+          onlineBadge.innerText = 'Online now';
+          title.appendChild(onlineBadge);
+        } else if (m.last_seen_at) {
+          const lastSeenLine = document.createElement('div');
+          lastSeenLine.style.fontSize = '12px';
+          lastSeenLine.style.color = '#666';
+          lastSeenLine.style.marginTop = '2px';
+          const formatted = new Date(m.last_seen_at).toLocaleString('en-GB', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          lastSeenLine.innerText = `Last seen: ${formatted}`;
+          info.appendChild(lastSeenLine);
+        }
+
         appendDateBadgeLine(info, 'Club Renewal', m.renewal_date);
         appendDateBadgeLine(info, 'BMFA Renewal', m.bmfa_renewal_date);
+
+        if (Array.isArray(m.bmfa_achievements) && m.bmfa_achievements.length) {
+          const achWrap = document.createElement('div');
+          achWrap.style.marginTop = '4px';
+          renderAchievementBadges(achWrap, m.bmfa_achievements, '');
+          info.appendChild(achWrap);
+        }
 
         if (m.rc_models) {
           const models = document.createElement('div');
@@ -837,7 +984,7 @@
         row.appendChild(info);
         container.appendChild(row);
       });
-    }
+    };
 
     async function loadAllMembers() {
       const yearSelect = document.getElementById('payment-year-select');
@@ -971,6 +1118,49 @@
 
         detailsTd.appendChild(payBox);
 
+        // Committee-editable BMFA achievement tick boxes
+        const achBox = document.createElement('div');
+        achBox.style.marginTop = '8px';
+        const achTitle = document.createElement('div');
+        achTitle.style.fontSize = '11px';
+        achTitle.style.fontWeight = 'bold';
+        achTitle.innerText = 'BMFA Achievements:';
+        achBox.appendChild(achTitle);
+
+        const currentAch = Array.isArray(m.bmfa_achievements) ? m.bmfa_achievements : [];
+        const grid = document.createElement('div');
+        grid.style.display = 'flex';
+        grid.style.flexWrap = 'wrap';
+        grid.style.gap = '6px 10px';
+        grid.style.marginTop = '3px';
+
+        BMFA_ACHIEVEMENTS.forEach(ach => {
+          const lbl = document.createElement('label');
+          lbl.style.display = 'inline-flex';
+          lbl.style.alignItems = 'center';
+          lbl.style.gap = '4px';
+          lbl.style.fontSize = '11px';
+          lbl.style.fontWeight = 'normal';
+          lbl.style.margin = '0';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.dataset.achMember = m.id;
+          cb.value = ach;
+          cb.checked = currentAch.includes(ach);
+          cb.style.width = 'auto';
+          cb.style.margin = '0';
+
+          const txt = document.createElement('span');
+          txt.innerText = ach;
+
+          lbl.appendChild(cb);
+          lbl.appendChild(txt);
+          grid.appendChild(lbl);
+        });
+
+        achBox.appendChild(grid);
+        detailsTd.appendChild(achBox);
 
         const statusTd = document.createElement('td');
         const statusSel = document.createElement('select');
@@ -1061,17 +1251,24 @@
       });
     }
 
-
-
     window.adminUpdateMember = async function(memberId) {
       const membership_status = document.getElementById(`status-${memberId}`).value;
       const role = document.getElementById(`role-${memberId}`).value;
       const renewal_date = document.getElementById(`renewal-${memberId}`).value || null;
       const bmfa_renewal_date = document.getElementById(`bmfa-renewal-${memberId}`).value || null;
+      const bmfa_achievements = Array.from(
+        document.querySelectorAll(`input[data-ach-member="${memberId}"]:checked`)
+      ).map(cb => cb.value);
 
       const { error } = await db
         .from('members')
-        .update({ membership_status, role, renewal_date, bmfa_renewal_date })
+        .update({
+          membership_status,
+          role,
+          renewal_date,
+          bmfa_renewal_date,
+          bmfa_achievements
+        })
         .eq('id', memberId);
 
       if (error) {
@@ -1083,13 +1280,17 @@
       if (user && user.id === memberId) {
         renderOwnRenewal(renewal_date);
         document.getElementById('bmfa-renewal-date').value = bmfa_renewal_date || '';
+        renderAchievementBadges(
+          document.getElementById('bmfa-achievements-display'),
+          bmfa_achievements,
+          'None recorded'
+        );
       }
 
       loadAllMembers();
       loadDirectory();
       alert('Member updated!');
     };
-
 
         window.loadFieldAttendance = async function() {
       const list = document.getElementById('active-flyers-list');
@@ -1505,7 +1706,7 @@
       URL.revokeObjectURL(url);
     }
 
-     window.exportMembersCSV = async function() {
+    window.exportMembersCSV = async function() {
       const { data: members, error } = await db
         .from('members')
         .select('*')
@@ -1525,6 +1726,7 @@
         'Phone Number',
         'BMFA Number',
         'BMFA Renewal Date',
+        'BMFA Achievements',
         'Emergency Contact',
         'RC Models'
       ];
@@ -1538,6 +1740,7 @@
         m.phone_number || '',
         m.bmfa_number || '',
         formatUKDate(m.bmfa_renewal_date),
+        Array.isArray(m.bmfa_achievements) ? m.bmfa_achievements.join('; ') : '',
         m.emergency_contact || '',
         m.rc_models || ''
       ]);
@@ -1545,7 +1748,6 @@
       const today = new Date().toISOString().slice(0, 10);
       downloadCSV(`omhc-members-${today}.csv`, headers, rows);
     };
-
 
     window.exportFieldLogCSV = async function() {
       const { data: sessions, error } = await db
