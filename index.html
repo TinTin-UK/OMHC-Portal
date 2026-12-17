@@ -38,7 +38,7 @@
     }
     button:hover { background: #0052a3; }
     button.secondary { background: #666; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -99,7 +99,15 @@
   <div id="portal-section" class="hidden">
     <button class="secondary" onclick="signOut()" style="width: auto; float: right;">Log Out</button>
     <p>Welcome back! Status: <span id="user-status" class="badge">Loading...</span></p>
-    <nav class="tab-bar" aria-label="Portal sections">
+        <div id="pending-approval-card" class="card hidden" style="border-top: 4px solid #f59e0b;">
+        <h2>⏳ Account Awaiting Committee Approval</h2>
+        <p>Thank you for registering with OMHC, Newbourne. A committee member needs to approve your account before you can access the club portal.</p>
+        <label for="pending-name">Your Full Name (helps the committee recognise you)</label>
+        <input type="text" id="pending-name" placeholder="Enter your full name" />
+        <button type="button" onclick="savePendingName()">Save My Name</button>
+        <p id="pending-message" style="color: green;"></p>
+      </div>
+    <nav class="tab-bar hidden" aria-label="Portal sections">
       <button type="button" class="tab-btn active" data-tab="tab-field" onclick="showTab('tab-field')">Field &amp; Weather</button>
       <button type="button" class="tab-btn" data-tab="tab-rules" onclick="showTab('tab-rules')">Club Rules</button>
       <button type="button" class="tab-btn" data-tab="tab-safety" onclick="showTab('tab-safety')">Safety &amp; Links</button>
@@ -115,7 +123,7 @@
 
 
     <!-- Weather Card -->
-    <div id="tab-field" class="tab-panel">
+    <div id="tab-field" class="tab-panel hidden">
       <div class="card">
         <h2>🌤️ OMHC, Newbourne / Weather</h2>
         <div id="weather-box">Loading forecast...</div>
@@ -499,32 +507,51 @@
         .eq('id', user.id)
         .single();
 
-      if (profile) {
-        document.getElementById('full-name').value = profile.full_name || '';
-        document.getElementById('rc-models').value = profile.rc_models || '';
-        document.getElementById('phone-number').value = profile.phone_number || '';
-        document.getElementById('bmfa-number').value = profile.bmfa_number || '';
-        document.getElementById('bmfa-renewal-date').value = profile.bmfa_renewal_date || '';
-        document.getElementById('emergency-contact').value = profile.emergency_contact || '';
-        renderOwnRenewal(profile.renewal_date);
-        document.getElementById('user-status').innerText = `${profile.membership_status} (${profile.role})`;
+      const statusText = profile
+        ? `${profile.membership_status} (${profile.role})`
+        : 'Pending (member)';
+      document.getElementById('user-status').innerText = statusText;
 
-        const avatarEl = document.getElementById('avatar-preview');
-        if (profile.avatar_url) {
-          avatarEl.src = profile.avatar_url;
-          avatarEl.classList.remove('hidden');
-        }
+      const isApproved = Boolean(
+        profile && (profile.membership_status === 'Active' || profile.role === 'committee')
+      );
 
-                if (profile.role === 'committee') {
-          document.getElementById('committee-tab-btn').classList.remove('hidden');
-          document.getElementById('club-info-editor').classList.remove('hidden');
-          document.getElementById('event-editor').classList.remove('hidden');
-          document.getElementById('links-editor').classList.remove('hidden');
-          loadCommitteeReports();
-          loadAllMembers();
-          loadFieldLog();
-        }
+      if (!isApproved) {
+        document.getElementById('pending-approval-card').classList.remove('hidden');
+        document.getElementById('pending-name').value = (profile && profile.full_name) || '';
+        document.querySelector('.tab-bar').classList.add('hidden');
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.add('hidden');
+        });
+        return;
+      }
 
+      document.getElementById('pending-approval-card').classList.add('hidden');
+      document.querySelector('.tab-bar').classList.remove('hidden');
+      showTab('tab-field');
+
+      document.getElementById('full-name').value = profile.full_name || '';
+      document.getElementById('rc-models').value = profile.rc_models || '';
+      document.getElementById('phone-number').value = profile.phone_number || '';
+      document.getElementById('bmfa-number').value = profile.bmfa_number || '';
+      document.getElementById('bmfa-renewal-date').value = profile.bmfa_renewal_date || '';
+      document.getElementById('emergency-contact').value = profile.emergency_contact || '';
+      renderOwnRenewal(profile.renewal_date);
+
+      const avatarEl = document.getElementById('avatar-preview');
+      if (profile.avatar_url) {
+        avatarEl.src = profile.avatar_url;
+        avatarEl.classList.remove('hidden');
+      }
+
+      if (profile.role === 'committee') {
+        document.getElementById('committee-tab-btn').classList.remove('hidden');
+        document.getElementById('club-info-editor').classList.remove('hidden');
+        document.getElementById('event-editor').classList.remove('hidden');
+        document.getElementById('links-editor').classList.remove('hidden');
+        loadAllMembers();
+        loadFieldLog();
+        loadCommitteeReports();
       }
 
       loadWeather();
@@ -541,6 +568,32 @@
       loadChatPosts();
       startLiveChat();
     }
+
+    window.savePendingName = async function() {
+      const msg = document.getElementById('pending-message');
+      const full_name = document.getElementById('pending-name').value.trim();
+      if (!full_name) {
+        msg.style.color = 'red';
+        msg.innerText = 'Please enter your full name.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const { error } = await db
+        .from('members')
+        .update({ full_name })
+        .eq('id', user.id);
+
+      if (error) {
+        msg.style.color = 'red';
+        msg.innerText = error.message;
+        return;
+      }
+
+      msg.style.color = 'green';
+      msg.innerText = 'Name saved! A committee member will review your account shortly.';
+    };
+    
 
     async function loadWeather() {
       const box = document.getElementById('weather-box');
@@ -818,6 +871,16 @@
       (paymentsRes.data || []).forEach(p => {
         paymentByMember.set(p.member_id, p);
       });
+
+      const pendingCount = (membersRes.data || []).filter(
+        m => m.membership_status === 'Pending'
+      ).length;
+      const committeeTabBtn = document.getElementById('committee-tab-btn');
+      if (committeeTabBtn) {
+        committeeTabBtn.innerText = pendingCount > 0
+          ? `Committee (${pendingCount})`
+          : 'Committee';
+      }
 
       (membersRes.data || []).forEach(m => {
         const tr = document.createElement('tr');
@@ -1517,7 +1580,12 @@
       downloadCSV(`omhc-attendance-${today}.csv`, headers, rows);
     };
 
-    window.showTab = function(tabId) {
+        window.showTab = function(tabId) {
+      const pendingCard = document.getElementById('pending-approval-card');
+      if (pendingCard && !pendingCard.classList.contains('hidden')) {
+        return;
+      }
+
       document.querySelectorAll('.tab-panel').forEach(panel => {
         panel.classList.add('hidden');
       });
@@ -1528,6 +1596,7 @@
       const target = document.getElementById(tabId);
       if (target) target.classList.remove('hidden');
     };
+
 
     window.loadClubEvents = async function() {
       const container = document.getElementById('events-list');
