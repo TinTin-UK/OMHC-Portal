@@ -510,15 +510,28 @@
       <p>Approve new members, update renewal dates, or promote users to the committee.</p>
       <button class="secondary" onclick="exportMembersCSV()" style="width: auto; padding: 6px 12px;">Export Members CSV</button>
       <button type="button" class="secondary" onclick="exportPaymentsCSV()" style="width: auto; padding: 6px 12px;">Export Payments CSV</button>
+
       <div style="margin: 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <label for="payment-year-select" style="font-size: 13px; font-weight: bold;">Fee Payment Year:</label>
+      <div id="committee-summary-bar" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0;"></div>
+        <label for="payment-year-select" style="font-size: 13px; font-weight: bold; margin: 0;">Fee Year:</label>
         <select id="payment-year-select" onchange="loadAllMembers()" style="width: auto; margin: 0;">
           <option value="2026">2026</option>
           <option value="2027" selected>2027</option>
           <option value="2028">2028</option>
           <option value="2029">2029</option>
         </select>
+
+        <select id="committee-status-filter" onchange="loadAllMembers()" style="width: auto; margin: 0;">
+          <option value="All">All members</option>
+          <option value="Pending">Pending approval</option>
+          <option value="Active">Active members</option>
+          <option value="Expired">Expired (Club or BMFA)</option>
+          <option value="Unpaid">Unpaid for selected year</option>
+        </select>
+
+        <input type="search" id="committee-search" oninput="loadAllMembers()" placeholder="Search name, email, or BMFA..." style="flex: 1; min-width: 190px; margin: 0;" />
       </div>
+
       <div class="table-scroll">
         <table>
           <thead>
@@ -535,6 +548,12 @@
       <h3 style="margin-top: 24px;">🔐 Login &amp; Access Audit (Committee Only)</h3>
       <button type="button" class="secondary" onclick="loadLoginAudit()" style="width: auto; padding: 6px 12px;">Refresh Audit</button>
       <button type="button" class="secondary" onclick="exportLoginAuditCSV()" style="width: auto; padding: 6px 12px;">Export Audit CSV</button>
+      <div style="margin: 8px 0;">
+        <label for="audit-member-filter" style="font-size: 13px; font-weight: bold; display: inline;">Filter by member:</label>
+        <select id="audit-member-filter" onchange="loadLoginAudit()" style="width: auto; margin-left: 6px;">
+          <option value="All">All members</option>
+        </select>
+      </div>
       <div class="table-scroll">
         <table>
           <thead>
@@ -592,7 +611,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.4 (261220)';
+    const APP_VERSION = 'v.1.3.5 (261220)';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -1441,9 +1460,13 @@
     };
 
 
-    async function loadAllMembers() {
+        window.loadAllMembers = async function() {
       const yearSelect = document.getElementById('payment-year-select');
       const selectedYear = Number((yearSelect && yearSelect.value) || 2027);
+      const statusFilterEl = document.getElementById('committee-status-filter');
+      const statusFilter = statusFilterEl ? statusFilterEl.value : 'All';
+      const searchEl = document.getElementById('committee-search');
+      const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
       const [membersRes, paymentsRes] = await Promise.all([
         db
@@ -1469,14 +1492,10 @@
         return;
       }
 
-      const paymentByMember = new Map();
-      (paymentsRes.data || []).forEach(p => {
-        paymentByMember.set(p.member_id, p);
-      });
+      const allMembers = membersRes.data || [];
 
-      const pendingCount = (membersRes.data || []).filter(
-        m => m.membership_status === 'Pending'
-      ).length;
+      // Update the Committee tab badge using the full unfiltered list
+      const pendingCount = allMembers.filter(m => m.membership_status === 'Pending').length;
       const committeeTabBtn = document.getElementById('committee-tab-btn');
       if (committeeTabBtn) {
         committeeTabBtn.innerText = pendingCount > 0
@@ -1484,7 +1503,87 @@
           : 'Committee';
       }
 
-      (membersRes.data || []).forEach(m => {
+      const paymentByMember = new Map();
+      (paymentsRes.data || []).forEach(p => {
+        paymentByMember.set(p.member_id, p);
+      });
+
+      const summaryBar = document.getElementById('committee-summary-bar');
+      if (summaryBar) {
+        const activeCount = allMembers.filter(m => m.membership_status === 'Active').length;
+        const expiredCount = allMembers.filter(m => {
+          const clubExp = getRenewalBadge(m.renewal_date).css === 'renewal-expired';
+          const bmfaExp = getRenewalBadge(m.bmfa_renewal_date).css === 'renewal-expired';
+          return clubExp || bmfaExp;
+        }).length;
+        const paidCount = activeCount - allMembers.filter(
+          m => m.membership_status === 'Active' && !paymentByMember.has(m.id)
+        ).length;
+        const unpaidActiveCount = activeCount - paidCount;
+
+        summaryBar.innerHTML = '';
+        [
+          { text: `Active: ${activeCount}`, css: 'renewal-ok', filterValue: 'Active' },
+          { text: `Pending: ${pendingCount}`, css: pendingCount > 0 ? 'renewal-soon' : '', filterValue: 'Pending' },
+          { text: `Expired: ${expiredCount}`, css: expiredCount > 0 ? 'renewal-expired' : '', filterValue: 'Expired' },
+          { text: `${selectedYear} Paid: ${paidCount}/${activeCount}`, css: 'renewal-ok', filterValue: 'All' },
+          { text: `${selectedYear} Unpaid: ${unpaidActiveCount}`, css: unpaidActiveCount > 0 ? 'renewal-soon' : '', filterValue: 'Unpaid' }
+        ].forEach(item => {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = item.css ? `badge ${item.css}` : 'badge';
+          pill.style.width = 'auto';
+          pill.style.minHeight = '30px';
+          pill.style.margin = '0';
+          pill.style.padding = '4px 10px';
+          pill.style.cursor = 'pointer';
+          if (statusFilter === item.filterValue && item.filterValue !== 'All') {
+            pill.style.outline = '2px solid #0066cc';
+          }
+          pill.innerText = item.text;
+          pill.onclick = () => {
+            if (!statusFilterEl) return;
+            statusFilterEl.value = statusFilterEl.value === item.filterValue ? 'All' : item.filterValue;
+            loadAllMembers();
+          };
+          summaryBar.appendChild(pill);
+        });
+      }
+
+      const filteredMembers = allMembers.filter(m => {
+        const payment = paymentByMember.get(m.id);
+        const clubExpired = getRenewalBadge(m.renewal_date).css === 'renewal-expired';
+        const bmfaExpired = getRenewalBadge(m.bmfa_renewal_date).css === 'renewal-expired';
+
+        if (statusFilter === 'Pending' && m.membership_status !== 'Pending') return false;
+        if (statusFilter === 'Active' && m.membership_status !== 'Active') return false;
+        if (statusFilter === 'Expired' && !clubExpired && !bmfaExpired) return false;
+        if (statusFilter === 'Unpaid' && payment) return false;
+
+        if (searchTerm) {
+          const haystack = [
+            m.full_name || '',
+            m.email || '',
+            m.bmfa_number || '',
+            m.phone_number || ''
+          ].join(' ').toLowerCase();
+          if (!haystack.includes(searchTerm)) return false;
+        }
+
+        return true;
+      });
+
+      if (!filteredMembers.length) {
+        const emptyRow = document.createElement('tr');
+        const emptyCell = document.createElement('td');
+        emptyCell.colSpan = 5;
+        emptyCell.innerText = 'No members match this filter.';
+        emptyRow.appendChild(emptyCell);
+        tbody.appendChild(emptyRow);
+        return;
+      }
+
+      filteredMembers.forEach(m => {
         const tr = document.createElement('tr');
 
         const detailsTd = document.createElement('td');
@@ -1516,7 +1615,7 @@
           detailsTd.appendChild(line);
         });
 
-        // Fee payment status for the selected year (separate from renewal_date)
+        // Fee payment status for the selected year
         const payment = paymentByMember.get(m.id);
         const payBox = document.createElement('div');
         payBox.style.marginTop = '6px';
@@ -1730,7 +1829,8 @@
         tr.appendChild(actionTd);
         tbody.appendChild(tr);
       });
-    }
+    };
+
 
     window.adminUpdateMember = async function(memberId) {
       const full_name = document.getElementById(`admin-name-${memberId}`).value.trim() || null;
@@ -3974,13 +4074,16 @@
 
     window.loadLoginAudit = async function() {
       const tbody = document.getElementById('login-audit-list');
+      const filterEl = document.getElementById('audit-member-filter');
       if (!tbody) return;
+
+      const previousSelection = filterEl ? filterEl.value : 'All';
 
       const { data: rows, error } = await db
         .from('login_audit')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(200);
 
       tbody.innerHTML = '';
 
@@ -3994,17 +4097,51 @@
         return;
       }
 
-      if (!rows || !rows.length) {
+      const allRows = rows || [];
+
+      if (filterEl) {
+        const memberMap = new Map();
+        allRows.forEach(entry => {
+          const email = (entry.member_email || '').toLowerCase();
+          if (email && !memberMap.has(email)) {
+            memberMap.set(email, `${entry.member_name} (${entry.member_email})`);
+          }
+        });
+
+        filterEl.innerHTML = '';
+        const allOpt = document.createElement('option');
+        allOpt.value = 'All';
+        allOpt.innerText = 'All members';
+        filterEl.appendChild(allOpt);
+
+        Array.from(memberMap.entries())
+          .sort((a, b) => a[1].localeCompare(b[1]))
+          .forEach(([email, label]) => {
+            const opt = document.createElement('option');
+            opt.value = email;
+            opt.innerText = label;
+            filterEl.appendChild(opt);
+          });
+
+        filterEl.value = memberMap.has(previousSelection) ? previousSelection : 'All';
+      }
+
+      const selectedEmail = filterEl ? filterEl.value : 'All';
+      const filteredRows = selectedEmail === 'All'
+        ? allRows
+        : allRows.filter(entry => (entry.member_email || '').toLowerCase() === selectedEmail);
+
+      if (!filteredRows.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = 4;
-        td.innerText = 'No login events recorded yet.';
+        td.innerText = 'No login events recorded for this selection.';
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
       }
 
-      rows.forEach(entry => {
+      filteredRows.forEach(entry => {
         const tr = document.createElement('tr');
 
         const timeTd = document.createElement('td');
