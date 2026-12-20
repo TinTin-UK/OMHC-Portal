@@ -216,6 +216,7 @@
       <button type="button" onclick="completePasswordRecovery()">Save New Password</button>
     </div>
     <p id="auth-message" style="color: red;"></p>
+    <button type="button" class="secondary" onclick="forceAppRefresh()">Refresh</button>
     <p style="font-size: 12px; color: #666; text-align: center; margin-top: 12px;">Version: <strong id="login-app-version"></strong></p>
   </div>
 
@@ -223,7 +224,10 @@
   <div id="portal-section" class="hidden">
     <div class="top-status-bar">
       <p>Welcome back! Status: <span id="user-status" class="badge">Loading...</span></p>
-      <button type="button" class="secondary" onclick="signOut()">Log Out</button>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" class="secondary" onclick="forceAppRefresh()">Refresh</button>
+        <button type="button" class="secondary" onclick="signOut()">Log Out</button>
+      </div>
     </div>
         <div id="pending-approval-card" class="card hidden" style="border-top: 4px solid #f59e0b;">
         <h2>⏳ Account Awaiting Committee Approval</h2>
@@ -588,7 +592,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.3 (261220)';
+    const APP_VERSION = 'v.1.3.4 (261220)';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -654,6 +658,32 @@
       }
     });
 
+    window.forceAppRefresh = function() {
+      const baseUrl = window.location.origin + window.location.pathname;
+      window.location.replace(`${baseUrl}?refresh=${Date.now()}`);
+    };
+
+    // Touch pull-down-to-refresh when scrolled to the very top on phones
+    let pullStartY = 0;
+    let isPulling = false;
+
+    document.addEventListener('touchstart', (e) => {
+      if (window.scrollY === 0 && e.touches.length === 1) {
+        pullStartY = e.touches[0].clientY;
+        isPulling = true;
+      } else {
+        isPulling = false;
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchend', (e) => {
+      if (!isPulling) return;
+      isPulling = false;
+      const endY = e.changedTouches[0].clientY;
+      if (endY - pullStartY > 110 && window.scrollY === 0) {
+        forceAppRefresh();
+      }
+    }, { passive: true });
 
     const BMFA_ACHIEVEMENTS = [
       'Fixed Wing A',
