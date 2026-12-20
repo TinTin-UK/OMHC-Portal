@@ -528,6 +528,22 @@
           </thead>
           <tbody id="member-list"></tbody>
         </table>
+      <h3 style="margin-top: 24px;">🔐 Login &amp; Access Audit (Committee Only)</h3>
+      <button type="button" class="secondary" onclick="loadLoginAudit()" style="width: auto; padding: 6px 12px;">Refresh Audit</button>
+      <button type="button" class="secondary" onclick="exportLoginAuditCSV()" style="width: auto; padding: 6px 12px;">Export Audit CSV</button>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Member / Login</th>
+              <th>Event</th>
+              <th>Device</th>
+            </tr>
+          </thead>
+          <tbody id="login-audit-list"></tbody>
+        </table>
+      </div>
       </div>
 
 
@@ -572,7 +588,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.2 (261220)';
+    const APP_VERSION = 'v.1.3.3 (261220)';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -580,6 +596,33 @@
 
     const committeeVersionEl = document.getElementById('committee-app-version');
     if (committeeVersionEl) committeeVersionEl.innerText = APP_VERSION;
+
+
+    let accessLoggedThisPageLoad = false;
+
+    function shortDeviceLabel() {
+      const ua = navigator.userAgent || '';
+      if (/iPhone/i.test(ua)) return 'iPhone';
+      if (/iPad/i.test(ua)) return 'iPad';
+      if (/Android/i.test(ua)) return 'Android';
+      if (/Windows/i.test(ua)) return 'Windows PC';
+      if (/Macintosh/i.test(ua)) return 'Mac';
+      return 'Browser';
+    }
+
+    async function recordAccessAudit(user, memberName, eventType) {
+      if (!user) return;
+      await db
+        .from('login_audit')
+        .insert([{
+          user_id: user.id,
+          member_name: memberName || user.email,
+          member_email: user.email,
+          event_type: eventType,
+          device_info: shortDeviceLabel()
+        }]);
+    }
+
 
     let updateReloadTriggered = false;
 
@@ -772,9 +815,12 @@
         document.getElementById('auth-message').style.color = 'red';
         document.getElementById('auth-message').innerText = error.message;
       } else {
+        accessLoggedThisPageLoad = true;
+        await recordAccessAudit(data.user, data.user.email, 'Sign In');
         loadPortal(data.user);
       }
     };
+
 
     async function cleanupBeforeSignOut() {
       if (chatChannel) {
@@ -789,6 +835,14 @@
       if (user) {
         await db
           .from('members')
+      if (user) {
+        const savedName = document.getElementById('full-name').value.trim();
+        await recordAccessAudit(user, savedName || user.email, 'Sign Out');
+        await db
+          .from('members')
+          .update({ last_seen_at: new Date(Date.now() - 4 * 60 * 1000).toISOString() })
+          .eq('id', user.id);
+      }
           .update({ last_seen_at: new Date(Date.now() - 4 * 60 * 1000).toISOString() })
           .eq('id', user.id);
       }
@@ -829,6 +883,12 @@
         profile && (profile.membership_status === 'Active' || profile.role === 'committee')
       );
 
+      if (!accessLoggedThisPageLoad) {
+        accessLoggedThisPageLoad = true;
+        const nameForAudit = (profile && profile.full_name) || user.email;
+        recordAccessAudit(user, nameForAudit, 'App Opened');
+      }
+
       if (!isApproved) {
         document.getElementById('pending-approval-card').classList.remove('hidden');
         document.getElementById('pending-name').value = (profile && profile.full_name) || '';
@@ -838,6 +898,18 @@
         });
         return;
       }
+
+        if (profile.role === 'committee') {
+          document.getElementById('committee-tab-btn').classList.remove('hidden');
+          document.getElementById('club-info-editor').classList.remove('hidden');
+          document.getElementById('event-editor').classList.remove('hidden');
+          document.getElementById('links-editor').classList.remove('hidden');
+          loadAllMembers();
+          loadFieldLog();
+          loadCommitteeReports();
+          loadLoginAudit();
+        }
+
 
       document.getElementById('pending-approval-card').classList.add('hidden');
       document.querySelector('.tab-bar').classList.remove('hidden');
@@ -1623,6 +1695,22 @@
         saveBtn.innerText = 'Save';
         saveBtn.onclick = () => adminUpdateMember(m.id);
         actionTd.appendChild(saveBtn);
+
+        const forceOutBtn = document.createElement('button');
+        forceOutBtn.type = 'button';
+        forceOutBtn.className = 'secondary';
+        forceOutBtn.style.marginTop = '4px';
+        forceOutBtn.innerText = 'Force Sign Out';
+        forceOutBtn.onclick = () => committeeForceSignOut(m.id, m.full_name || m.email);
+        actionTd.appendChild(forceOutBtn);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.style.marginTop = '4px';
+        deleteBtn.style.background = '#b42318';
+        deleteBtn.innerText = 'Delete Member';
+        deleteBtn.onclick = () => committeeDeleteMember(m.id, m.full_name || m.email);
+        actionTd.appendChild(deleteBtn);
 
         tr.appendChild(detailsTd);
         tr.appendChild(statusTd);
@@ -3821,6 +3909,149 @@
         const input = document.getElementById(id);
         if (input) input.type = show ? 'text' : 'password';
       });
+    };
+
+    window.committeeForceSignOut = async function(memberId, memberLabel) {
+      if (!confirm(`Force sign out ${memberLabel} from all devices?`)) {
+        return;
+      }
+
+      const { error } = await db.rpc('committee_force_signout', {
+        target_user_id: memberId
+      });
+
+      if (error) {
+        alert('Could not force sign out member: ' + error.message);
+        return;
+      }
+
+      loadAllMembers();
+      loadDirectory();
+      alert(`${memberLabel} has been signed out of all devices.`);
+    };
+
+    window.committeeDeleteMember = async function(memberId, memberLabel) {
+      const { data: { user } } = await db.auth.getUser();
+      if (user && user.id === memberId) {
+        alert('You cannot delete your own logged-in committee account.');
+        return;
+      }
+
+      if (!confirm(`Permanently delete ${memberLabel}? This removes their login, profile, and posts.`)) {
+        return;
+      }
+
+      const { error } = await db.rpc('committee_delete_member', {
+        target_user_id: memberId
+      });
+
+      if (error) {
+        alert('Could not delete member: ' + error.message);
+        return;
+      }
+
+      loadAllMembers();
+      loadDirectory();
+      loadFieldAttendance();
+      loadFieldLog();
+      loadClubEvents();
+      loadGalleryPhotos();
+      loadClassifieds();
+      loadChatPosts();
+      alert(`${memberLabel} has been permanently deleted.`);
+    };
+
+    window.loadLoginAudit = async function() {
+      const tbody = document.getElementById('login-audit-list');
+      if (!tbody) return;
+
+      const { data: rows, error } = await db
+        .from('login_audit')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      tbody.innerHTML = '';
+
+      if (error) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.innerText = 'Could not load login audit: ' + error.message;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      if (!rows || !rows.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.innerText = 'No login events recorded yet.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      rows.forEach(entry => {
+        const tr = document.createElement('tr');
+
+        const timeTd = document.createElement('td');
+        timeTd.innerText = new Date(entry.created_at).toLocaleString('en-GB');
+
+        const whoTd = document.createElement('td');
+        const nameEl = document.createElement('strong');
+        nameEl.innerText = entry.member_name;
+        whoTd.appendChild(nameEl);
+
+        const emailEl = document.createElement('div');
+        emailEl.style.fontSize = '12px';
+        emailEl.style.color = '#555';
+        emailEl.innerText = entry.member_email;
+        whoTd.appendChild(emailEl);
+
+        const eventTd = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = entry.event_type === 'Sign Out'
+          ? 'badge'
+          : 'badge renewal-ok';
+        badge.innerText = entry.event_type;
+        eventTd.appendChild(badge);
+
+        const deviceTd = document.createElement('td');
+        deviceTd.innerText = entry.device_info || 'Browser';
+
+        tr.appendChild(timeTd);
+        tr.appendChild(whoTd);
+        tr.appendChild(eventTd);
+        tr.appendChild(deviceTd);
+        tbody.appendChild(tr);
+      });
+    };
+
+    window.exportLoginAuditCSV = async function() {
+      const { data: rows, error } = await db
+        .from('login_audit')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500);
+
+      if (error) {
+        alert('Could not export login audit: ' + error.message);
+        return;
+      }
+
+      const headers = ['Date / Time', 'Member Name', 'Login Email', 'Event', 'Device'];
+      const csvRows = (rows || []).map(entry => [
+        new Date(entry.created_at).toLocaleString('en-GB'),
+        entry.member_name || '',
+        entry.member_email || '',
+        entry.event_type || '',
+        entry.device_info || ''
+      ]);
+
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSV(`omhc-login-audit-${today}.csv`, headers, csvRows);
     };
 
 
