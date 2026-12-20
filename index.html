@@ -833,16 +833,10 @@
       }
       const { data: { user } } = await db.auth.getUser();
       if (user) {
-        await db
-          .from('members')
-      if (user) {
         const savedName = document.getElementById('full-name').value.trim();
         await recordAccessAudit(user, savedName || user.email, 'Sign Out');
         await db
           .from('members')
-          .update({ last_seen_at: new Date(Date.now() - 4 * 60 * 1000).toISOString() })
-          .eq('id', user.id);
-      }
           .update({ last_seen_at: new Date(Date.now() - 4 * 60 * 1000).toISOString() })
           .eq('id', user.id);
       }
@@ -863,7 +857,6 @@
       location.reload();
     };
 
-
     async function loadPortal(user) {
       document.getElementById('auth-section').classList.add('hidden');
       document.getElementById('portal-section').classList.remove('hidden');
@@ -879,15 +872,15 @@
         : 'Pending (member)';
       document.getElementById('user-status').innerText = statusText;
 
-      const isApproved = Boolean(
-        profile && (profile.membership_status === 'Active' || profile.role === 'committee')
-      );
-
       if (!accessLoggedThisPageLoad) {
         accessLoggedThisPageLoad = true;
         const nameForAudit = (profile && profile.full_name) || user.email;
         recordAccessAudit(user, nameForAudit, 'App Opened');
       }
+
+      const isApproved = Boolean(
+        profile && (profile.membership_status === 'Active' || profile.role === 'committee')
+      );
 
       if (!isApproved) {
         document.getElementById('pending-approval-card').classList.remove('hidden');
@@ -898,18 +891,6 @@
         });
         return;
       }
-
-        if (profile.role === 'committee') {
-          document.getElementById('committee-tab-btn').classList.remove('hidden');
-          document.getElementById('club-info-editor').classList.remove('hidden');
-          document.getElementById('event-editor').classList.remove('hidden');
-          document.getElementById('links-editor').classList.remove('hidden');
-          loadAllMembers();
-          loadFieldLog();
-          loadCommitteeReports();
-          loadLoginAudit();
-        }
-
 
       document.getElementById('pending-approval-card').classList.add('hidden');
       document.querySelector('.tab-bar').classList.remove('hidden');
@@ -924,7 +905,6 @@
       document.getElementById('bmfa-renewal-date').value = profile.bmfa_renewal_date || '';
       document.getElementById('emergency-contact').value = profile.emergency_contact || '';
       renderOwnRenewal(profile.renewal_date);
-
       renderAchievementBadges(
         document.getElementById('bmfa-achievements-display'),
         profile.bmfa_achievements,
@@ -945,6 +925,7 @@
         loadAllMembers();
         loadFieldLog();
         loadCommitteeReports();
+        loadLoginAudit();
       }
 
       loadWeather();
