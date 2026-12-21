@@ -186,6 +186,64 @@
         font-size: 13px;
       }
     }
+    /* Committee Sub-Tabs */
+    .committee-subnav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 14px 0 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .committee-subbtn {
+      width: auto;
+      margin: 0;
+      padding: 8px 13px;
+      min-height: 38px;
+      font-size: 13px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+    .committee-subbtn:hover { background: #e2e8f0; }
+    .committee-subbtn.active {
+      background: #d9534f;
+      color: #fff;
+      border-color: #d9534f;
+    }
+    @media (max-width: 600px) {
+      .committee-subnav {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .committee-subbtn {
+        width: 100%;
+        text-align: center;
+      }
+    }
+    /* Notification Count Badges on Tabs */
+    .nav-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      margin-left: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      border-radius: 999px;
+      background: #dc2626;
+      color: #ffffff;
+      vertical-align: middle;
+    }
+    /* Keep badge readable when the red sub-tab button is active */
+    .committee-subbtn.active .nav-badge {
+      background: #ffffff;
+      color: #d9534f;
+    }
   </style>
 </head>
 <body>
@@ -247,7 +305,7 @@
       <button type="button" class="tab-btn" data-tab="tab-chat" onclick="showTab('tab-chat')">Chat</button>
       <button type="button" class="tab-btn" data-tab="tab-classifieds" onclick="showTab('tab-classifieds')">Classifieds</button>
       <button type="button" class="tab-btn" data-tab="tab-directory" onclick="showTab('tab-directory')">Directory</button>
-      <button type="button" id="committee-tab-btn" class="tab-btn hidden" data-tab="committee-section" onclick="showTab('committee-section')">Committee</button>
+      <button type="button" id="committee-tab-btn" class="tab-btn hidden" data-tab="committee-section" onclick="showTab('committee-section')">Committee<span id="badge-tab-committee" class="nav-badge hidden">0</span></button>
 
     </nav>
 
@@ -503,98 +561,139 @@
     </div>
 </div>
 
-    <!-- 3. COMMITTEE ONLY SECTION -->
+      <!-- 3. COMMITTEE ONLY SECTION -->
       <div id="committee-section" class="card tab-panel hidden" style="border-top: 4px solid #d9534f;">
-      <h2>🛡️ Committee Member Management</h2>
-      <p style="font-size: 12px; color: #666; margin-top: -6px;">Running build: <strong id="committee-app-version"></strong></p>
-      <p>Approve new members, update renewal dates, or promote users to the committee.</p>
-      <button class="secondary" onclick="exportMembersCSV()" style="width: auto; padding: 6px 12px;">Export Members CSV</button>
-      <button type="button" class="secondary" onclick="exportPaymentsCSV()" style="width: auto; padding: 6px 12px;">Export Payments CSV</button>
+        <h2>🛡️ Committee Management</h2>
+        <p style="font-size: 12px; color: #666; margin-top: -6px;">Running build: <strong id="committee-app-version"></strong></p>
 
-      <div style="margin: 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-      <div id="committee-summary-bar" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0;"></div>
-        <label for="payment-year-select" style="font-size: 13px; font-weight: bold; margin: 0;">Fee Year:</label>
-        <select id="payment-year-select" onchange="loadAllMembers()" style="width: auto; margin: 0;">
-          <option value="2026">2026</option>
-          <option value="2027" selected>2027</option>
-          <option value="2028">2028</option>
-          <option value="2029">2029</option>
-        </select>
+        <!-- Always-visible Summary Count Pills -->
+        <div id="committee-summary-bar" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0;"></div>
 
-        <select id="committee-status-filter" onchange="loadAllMembers()" style="width: auto; margin: 0;">
-          <option value="All">All members</option>
-          <option value="Pending">Pending approval</option>
-          <option value="Active">Active members</option>
-          <option value="Expired">Expired (Club or BMFA)</option>
-          <option value="Unpaid">Unpaid for selected year</option>
-        </select>
+        <!-- Committee Sub-Navigation Tabs with Badges -->
+        <div class="committee-subnav">
+          <button type="button" class="committee-subbtn active" onclick="switchCommitteeSubTab('members', this)">
+            👥 Members <span id="badge-sub-members" class="nav-badge hidden">0</span>
+          </button>
+          <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('audit', this)">
+            🔐 Login Audit
+          </button>
+          <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('attendance', this)">
+            📋 Field Log <span id="badge-sub-attendance" class="nav-badge hidden">0</span>
+          </button>
+          <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('safety', this)">
+            ⚠️ Safety Reports <span id="badge-sub-safety" class="nav-badge hidden">0</span>
+          </button>
+        </div>
 
-        <input type="search" id="committee-search" oninput="loadAllMembers()" placeholder="Search name, email, or BMFA..." style="flex: 1; min-width: 190px; margin: 0;" />
+
+        <!-- SUB-TAB 1: MEMBERS -->
+        <div id="committee-sub-members" class="committee-subpanel">
+          <p>Approve new members, update renewal dates, or promote users to the committee.</p>
+          <button type="button" class="secondary" onclick="exportMembersCSV()" style="width: auto; padding: 6px 12px;">Export Members CSV</button>
+          <button type="button" class="secondary" onclick="exportPaymentsCSV()" style="width: auto; padding: 6px 12px;">Export Payments CSV</button>
+
+          <div style="margin: 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <label for="payment-year-select" style="font-size: 13px; font-weight: bold; margin: 0;">Fee Year:</label>
+            <select id="payment-year-select" onchange="loadAllMembers()" style="width: auto; margin: 0;">
+              <option value="2026">2026</option>
+              <option value="2027" selected>2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+            </select>
+
+            <select id="committee-status-filter" onchange="loadAllMembers()" style="width: auto; margin: 0;">
+              <option value="All">All members</option>
+              <option value="Pending">Pending approval</option>
+              <option value="Active">Active members</option>
+              <option value="Expired">Expired (Club or BMFA)</option>
+              <option value="Unpaid">Unpaid for selected year</option>
+            </select>
+
+            <input type="search" id="committee-search" oninput="loadAllMembers()" placeholder="Search name, email, or BMFA..." style="flex: 1; min-width: 190px; margin: 0;" />
+          </div>
+
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name / Email</th>
+                  <th>Status</th>
+                  <th>Role</th>
+                  <th>Renewal</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="member-list"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 2: LOGIN & ACCESS AUDIT -->
+        <div id="committee-sub-audit" class="committee-subpanel hidden">
+          <h3 style="margin-top: 0;">🔐 Login &amp; Access Audit</h3>
+          <button type="button" class="secondary" onclick="loadLoginAudit()" style="width: auto; padding: 6px 12px;">Refresh Audit</button>
+          <button type="button" class="secondary" onclick="exportLoginAuditCSV()" style="width: auto; padding: 6px 12px;">Export Audit CSV</button>
+          <div style="margin: 8px 0;">
+            <label for="audit-member-filter" style="font-size: 13px; font-weight: bold; display: inline;">Filter by member:</label>
+            <select id="audit-member-filter" onchange="loadLoginAudit()" style="width: auto; margin-left: 6px;">
+              <option value="All">All members</option>
+            </select>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date / Time</th>
+                  <th>Member / Login</th>
+                  <th>Event</th>
+                  <th>Device</th>
+                </tr>
+              </thead>
+              <tbody id="login-audit-list"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 3: FIELD ATTENDANCE LOG -->
+        <div id="committee-sub-attendance" class="committee-subpanel hidden">
+          <h3 style="margin-top: 0;">📋 Field Attendance Log</h3>
+          <button type="button" class="secondary" onclick="loadFieldLog()" style="width: auto; padding: 6px 12px;">Refresh Log</button>
+          <button type="button" class="secondary" onclick="exportFieldLogCSV()" style="width: auto; padding: 6px 12px;">Export Attendance CSV</button>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Member / Login</th>
+                  <th>Checked In</th>
+                  <th>Checked Out</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="field-log-list"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 4: SAFETY & INCIDENT REPORTS -->
+        <div id="committee-sub-safety" class="committee-subpanel hidden">
+          <h3 style="margin-top: 0;">⚠️ Safety &amp; Incident Reports</h3>
+          <button type="button" class="secondary" onclick="loadCommitteeReports()" style="width: auto; padding: 6px 12px;">Refresh Reports</button>
+          <button type="button" class="secondary" onclick="exportSafetyReportsCSV()" style="width: auto; padding: 6px 12px;">Export Safety Reports CSV</button>
+          <div id="committee-reports-list" style="margin-top: 10px;">Loading reports...</div>
+        </div>
       </div>
 
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Name / Email</th>
-              <th>Status</th>
-              <th>Role</th>
-              <th>Renewal</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="member-list"></tbody>
-        </table>
-      <h3 style="margin-top: 24px;">🔐 Login &amp; Access Audit (Committee Only)</h3>
-      <button type="button" class="secondary" onclick="loadLoginAudit()" style="width: auto; padding: 6px 12px;">Refresh Audit</button>
-      <button type="button" class="secondary" onclick="exportLoginAuditCSV()" style="width: auto; padding: 6px 12px;">Export Audit CSV</button>
-      <div style="margin: 8px 0;">
-        <label for="audit-member-filter" style="font-size: 13px; font-weight: bold; display: inline;">Filter by member:</label>
-        <select id="audit-member-filter" onchange="loadLoginAudit()" style="width: auto; margin-left: 6px;">
-          <option value="All">All members</option>
-        </select>
-      </div>
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Date / Time</th>
-              <th>Member / Login</th>
-              <th>Event</th>
-              <th>Device</th>
-            </tr>
-          </thead>
-          <tbody id="login-audit-list"></tbody>
-        </table>
-      </div>
-      </div>
-
-
-    <h3 style="margin-top: 24px;">📋 Field Attendance Log (Committee Only)</h3>
-      <button type="button" class="secondary" onclick="loadFieldLog()" style="width: auto; padding: 6px 12px;">Refresh Log</button>
-      <button type="button" class="secondary" onclick="exportFieldLogCSV()" style="width: auto; padding: 6px 12px;">Export Attendance CSV</button>
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Member / Login</th>
-              <th>Checked In</th>
-              <th>Checked Out</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="field-log-list"></tbody>
-        </table>
-      </div>
-
-
-      <h3 style="margin-top: 24px;">⚠️ Safety &amp; Incident Reports (Committee Only)</h3>
-      <button type="button" class="secondary" onclick="loadCommitteeReports()" style="width: auto; padding: 6px 12px;">Refresh Reports</button>
-      <button type="button" class="secondary" onclick="exportSafetyReportsCSV()" style="width: auto; padding: 6px 12px;">Export Safety Reports CSV</button>
-      <div id="committee-reports-list" style="margin-top: 10px;">Loading reports...</div>
-    </div>
 
   <footer id="app-version" style="text-align: center; font-size: 12px; color: #666; margin: 20px 0;"></footer>
+
+
+
+
+
+
+
+
+
 
 
 
@@ -611,7 +710,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.5 (261220)';
+    const APP_VERSION = 'v.1.3.6 (261221)';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -1469,6 +1568,9 @@
       const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
       const [membersRes, paymentsRes] = await Promise.all([
+      const allMembers = membersRes.data || [];
+      const pendingCount = allMembers.filter(m => m.membership_status === 'Pending').length;
+      setTabBadge('badge-sub-members', pendingCount);
         db
           .from('members')
           .select('*')
@@ -1478,6 +1580,11 @@
           .select('*')
           .eq('membership_year', selectedYear)
       ]);
+
+      const pendingCount = (membersRes.data || []).filter(m => m.membership_status === 'Pending').length;
+      setTabBadge('badge-sub-members', pendingCount);
+      committeeCounts.pending = pendingCount;
+      updateMainCommitteeBadge();
 
       const tbody = document.getElementById('member-list');
       tbody.innerHTML = '';
@@ -2068,6 +2175,9 @@
         tbody.appendChild(tr);
         return;
       }
+
+      const activeAtFieldCount = (sessions || []).filter(s => !s.checked_out_at).length;
+      setTabBadge('badge-sub-attendance', activeAtFieldCount);
 
       sessions.forEach(s => {
         const tr = document.createElement('tr');
@@ -3132,6 +3242,10 @@
         return;
       }
 
+      const openSafetyCount = (reports || []).filter(r => r.status !== 'Closed').length;
+      setTabBadge('badge-sub-safety', openSafetyCount);
+      committeeCounts.openSafety = openSafetyCount;
+      updateMainCommitteeBadge();
       container.innerHTML = '';
       if (!reports.length) {
         container.innerText = 'No safety reports submitted yet.';
@@ -4201,6 +4315,51 @@
       const today = new Date().toISOString().slice(0, 10);
       downloadCSV(`omhc-login-audit-${today}.csv`, headers, csvRows);
     };
+
+    window.switchCommitteeSubTab = function(subName, clickedBtn) {
+    let committeeCounts = { pending: 0, openSafety: 0 };
+
+    function setTabBadge(elementId, count) {
+      const badge = document.getElementById(elementId);
+      if (!badge) return;
+      if (count > 0) {
+        badge.textContent = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.textContent = '0';
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateMainCommitteeBadge() {
+      const totalAttention = committeeCounts.pending + committeeCounts.openSafety;
+      setTabBadge('badge-tab-committee', totalAttention);
+    }
+      document.querySelectorAll('.committee-subpanel').forEach(panel => {
+        panel.classList.add('hidden');
+      });
+      document.querySelectorAll('.committee-subbtn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+
+      const target = document.getElementById('committee-sub-' + subName);
+      if (target) target.classList.remove('hidden');
+      if (clickedBtn) clickedBtn.classList.add('active');
+    };
+
+    function setTabBadge(elementId, count) {
+      const badge = document.getElementById(elementId);
+      if (!badge) return;
+      if (count > 0) {
+        badge.textContent = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.textContent = '0';
+        badge.classList.add('hidden');
+      }
+    }
+
+
 
 
    </script>
