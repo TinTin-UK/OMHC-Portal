@@ -728,7 +728,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.6.261221.001';
+    const APP_VERSION = 'v.1.3.6.261221.002';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -1089,9 +1089,11 @@
         document.getElementById('event-editor').classList.remove('hidden');
         document.getElementById('links-editor').classList.remove('hidden');
         loadAllMembers();
+        loadLoginAudit();
         loadFieldLog();
         loadCommitteeReports();
-        loadLoginAudit();
+        startCommitteeRealtime();
+
       }
 
       loadWeather();
@@ -2247,6 +2249,41 @@
             loadChatPosts();
             refreshUnreadTabBadges();
           }
+        )
+        .subscribe();
+    }
+
+    let committeeChannel = null;
+
+    function startCommitteeRealtime() {
+      if (committeeChannel) return;
+
+      committeeChannel = db
+        .channel('committee-live-updates')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'members' },
+          () => loadAllMembers()
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'membership_payments' },
+          () => loadAllMembers()
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'field_sessions' },
+          () => loadFieldLog()
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'safety_reports' },
+          () => loadCommitteeReports()
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'login_audit' },
+          () => loadLoginAudit()
         )
         .subscribe();
     }
