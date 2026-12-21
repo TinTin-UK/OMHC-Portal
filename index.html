@@ -1559,7 +1559,7 @@
     };
 
 
-        window.loadAllMembers = async function() {
+    window.loadAllMembers = async function() {
       const yearSelect = document.getElementById('payment-year-select');
       const selectedYear = Number((yearSelect && yearSelect.value) || 2027);
       const statusFilterEl = document.getElementById('committee-status-filter');
@@ -1568,9 +1568,6 @@
       const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
       const [membersRes, paymentsRes] = await Promise.all([
-      const allMembers = membersRes.data || [];
-      const pendingCount = allMembers.filter(m => m.membership_status === 'Pending').length;
-      setTabBadge('badge-sub-members', pendingCount);
         db
           .from('members')
           .select('*')
@@ -1580,11 +1577,6 @@
           .select('*')
           .eq('membership_year', selectedYear)
       ]);
-
-      const pendingCount = (membersRes.data || []).filter(m => m.membership_status === 'Pending').length;
-      setTabBadge('badge-sub-members', pendingCount);
-      committeeCounts.pending = pendingCount;
-      updateMainCommitteeBadge();
 
       const tbody = document.getElementById('member-list');
       tbody.innerHTML = '';
@@ -1601,14 +1593,11 @@
 
       const allMembers = membersRes.data || [];
 
-      // Update the Committee tab badge using the full unfiltered list
+      // Update the Members sub-tab badge and main Committee tab red pill
       const pendingCount = allMembers.filter(m => m.membership_status === 'Pending').length;
-      const committeeTabBtn = document.getElementById('committee-tab-btn');
-      if (committeeTabBtn) {
-        committeeTabBtn.innerText = pendingCount > 0
-          ? `Committee (${pendingCount})`
-          : 'Committee';
-      }
+      setTabBadge('badge-sub-members', pendingCount);
+      committeeCounts.pending = pendingCount;
+      updateMainCommitteeBadge();
 
       const paymentByMember = new Map();
       (paymentsRes.data || []).forEach(p => {
