@@ -521,6 +521,9 @@
       <div id="tab-chat" class="tab-panel hidden">    
       <div class="card">
       <h2>💬 Club Chat Feed</h2>
+      <p style="font-size: 13px; color: #5a6573; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; margin: 8px 0 12px;">
+      ℹ️ <strong>30-Day Chat Policy:</strong> Messages in the club chat are kept for 30 days and are automatically removed after that.
+      </p>
       <textarea id="chat-input" rows="3" placeholder="Share a field update, build question, or weekend meet plan..."></textarea>
       <button onclick="sendChatPost()">Post Message</button>
       <button class="secondary" onclick="loadChatPosts()">Refresh Feed</button>
@@ -728,7 +731,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.6.261221.002';
+    const APP_VERSION = 'v.1.3.7.261221.001';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -2288,17 +2291,24 @@
         .subscribe();
     }
 
-    window.loadChatPosts = async function() {
+     window.loadChatPosts = async function() {
       const feed = document.getElementById('chat-feed');
       const { data: { user } } = await db.auth.getUser();
-      const isCommittee = !document.getElementById('committee-section').classList.contains('hidden');
+      const isCommittee = !document.getElementById('committee-tab-btn').classList.contains('hidden');
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      // Automatically clean up messages older than 30 days when a committee member loads chat
+      if (isCommittee) {
+        db.from('posts').delete().lt('created_at', thirtyDaysAgo).then(() => {});
+      }
 
       const [postsRes, dirRes] = await Promise.all([
         db
           .from('posts')
           .select('*')
+          .gte('created_at', thirtyDaysAgo)
           .order('created_at', { ascending: false })
-          .limit(30),
+          .limit(100),
         db
           .from('member_directory')
           .select('id, full_name, avatar_url')
@@ -2317,7 +2327,7 @@
       const posts = postsRes.data || [];
       feed.innerHTML = '';
       if (!posts.length) {
-        feed.innerText = 'No messages yet. Say hello to the club!';
+        feed.innerText = 'No messages in the last 30 days. Say hello to the club!';
         return;
       }
 
@@ -2376,7 +2386,6 @@
       });
     };
 
-
     window.sendChatPost = async function() {
       const input = document.getElementById('chat-input');
       const status = document.getElementById('chat-message');
@@ -2405,19 +2414,24 @@
       loadChatPosts();
     };
 
+
     window.deleteChatPost = async function(postId) {
+      if (!confirm('Delete this chat message?')) return;
+
       const { error } = await db
         .from('posts')
         .delete()
         .eq('id', postId);
 
       if (error) {
-        document.getElementById('chat-message').innerText = error.message;
+        alert('Could not delete message: ' + error.message);
         return;
       }
 
       loadChatPosts();
     };
+
+
       function downloadCSV(filename, headers, rows) {
       const escapeCell = (value) => {
         const text = value == null ? '' : String(value);
@@ -2567,6 +2581,7 @@
       });
 
       const nowIso = new Date().toISOString();
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
       const missingUpserts = [];
 
       Object.keys(TAB_BADGE_LABELS).forEach(tabId => {
@@ -2593,6 +2608,7 @@
           .from('posts')
           .select('id', { count: 'exact', head: true })
           .gt('created_at', since('tab-chat'))
+          .gte('created_at', thirtyDaysAgo)
           .neq('user_id', user.id),
         db
           .from('club_events')
