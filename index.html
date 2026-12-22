@@ -340,7 +340,7 @@
       <div class="card">
         <h2>🛫 Who's Flying at Newbourne?</h2>
         <p id="my-flight-status">Status: Not checked in</p>
-        <label for="checkin-models">Models / Frequencies Today (optional)</label>
+        <label for="checkin-models">Models / Activity / Information (optional)</label>
         <input type="text" id="checkin-models" placeholder="e.g. 2.4GHz - E-flite Apprentice" />
         <button id="btn-check-in" onclick="checkInAtField()">Check In at Field</button>
         <button id="btn-check-out" class="secondary hidden" onclick="checkOutFromField()">Check Out</button>
@@ -472,7 +472,7 @@
       </div>
       <label for="full-name">Full Name</label>
       <input type="text" id="full-name" placeholder="Enter your full name" />
-      <label for="rc-models">My RC Models / Frequencies</label>
+      <label for="rc-models">My RC Models</label>
       <label for="member-bio">About Me / Flying Level (visible to club members)</label>
       <textarea id="member-bio" rows="3" maxlength="400" placeholder="e.g. Learning fixed-wing circuits and looking for A-test training on Sundays"></textarea>
       <input type="text" id="rc-models" placeholder="e.g. 2.4GHz - Traxxas Slash, E-flite Apprentice" />
@@ -731,7 +731,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.7.261221.001';
+    const APP_VERSION = 'v.1.3.7.261221';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
