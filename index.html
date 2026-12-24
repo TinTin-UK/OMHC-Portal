@@ -263,6 +263,33 @@
       background: #ffffff;
       color: #d9534f;
     }
+    /* Persistent Top Field Status Bar */
+    .field-sticky-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #0066cc;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin: 8px 0 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .field-sticky-bar.checked-in {
+      border-left-color: #16a34a;
+      background: #f0fdf4;
+    }
+    .field-sticky-bar select,
+    .field-sticky-bar button {
+      width: auto;
+      margin: 0;
+      padding: 6px 11px;
+      min-height: 36px;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
@@ -306,14 +333,37 @@
         <button type="button" class="secondary" onclick="signOut()">Log Out</button>
       </div>
     </div>
-        <div id="pending-approval-card" class="card hidden" style="border-top: 4px solid #f59e0b;">
-        <h2>⏳ Account Awaiting Committee Approval</h2>
-        <p>Thank you for registering with OMHC, Newbourne. A committee member needs to approve your account before you can access the club portal.</p>
-        <label for="pending-name">Your Full Name (helps the committee recognise you)</label>
-        <input type="text" id="pending-name" placeholder="Enter your full name" />
-        <button type="button" onclick="savePendingName()">Save My Name</button>
-        <p id="pending-message" style="color: green;"></p>
+
+    <!-- ALWAYS-VISIBLE FIELD ATTENDANCE BAR -->
+    <div id="field-sticky-bar" class="field-sticky-bar hidden">
+      <div style="font-size: 13px;">
+        <strong id="top-field-status">🛫 Field: Not checked in</strong>
+        <span id="top-field-timer" class="badge renewal-ok hidden" style="margin-left: 6px;"></span>
       </div>
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <select id="top-checkin-duration" aria-label="Auto check-out duration">
+          <option value="60">1 hr</option>
+          <option value="120" selected>2 hrs</option>
+          <option value="180">3 hrs</option>
+          <option value="240">4 hrs</option>
+          <option value="360">6 hrs</option>
+          <option value="0">Until I log out</option>
+        </select>
+        <button type="button" id="top-btn-checkin" onclick="checkInAtField('top')">Check In</button>
+        <button type="button" id="top-btn-extend" class="secondary hidden" onclick="extendFieldTime(60)">+1 Hr</button>
+        <button type="button" id="top-btn-checkout" style="background: #dc2626;" class="hidden" onclick="checkOutFromField()">Check Out</button>
+      </div>
+    </div>
+
+    <div id="pending-approval-card" class="card hidden" style="border-top: 4px solid #f59e0b;">
+      <h2>⏳ Account Awaiting Committee Approval</h2>
+      <p>Thank you for registering with OMHC, Newbourne. A committee member needs to approve your account before you can access the club portal.</p>
+      <label for="pending-name">Your Full Name (helps the committee recognise you)</label>
+      <input type="text" id="pending-name" placeholder="Enter your full name" />
+      <button type="button" onclick="savePendingName()">Save My Name</button>
+      <p id="pending-message" style="color: green;"></p>
+    </div>
+
     <nav class="tab-bar hidden" aria-label="Portal sections">
       <button type="button" class="tab-btn active" data-tab="tab-field" onclick="showTab('tab-field')">Field &amp; Weather</button>
       <button type="button" class="tab-btn" data-tab="tab-rules" onclick="showTab('tab-rules')">Club Rules</button>
@@ -325,9 +375,7 @@
       <button type="button" class="tab-btn" data-tab="tab-classifieds" onclick="showTab('tab-classifieds')">Classifieds</button>
       <button type="button" class="tab-btn" data-tab="tab-directory" onclick="showTab('tab-directory')">Directory</button>
       <button type="button" id="committee-tab-btn" class="tab-btn hidden" data-tab="committee-section" onclick="showTab('committee-section')">Committee<span id="badge-tab-committee" class="nav-badge hidden">0</span></button>
-
     </nav>
-
 
     <!-- Weather Card -->
     <div id="tab-field" class="tab-panel hidden">
@@ -336,20 +384,39 @@
         <div id="weather-box">Loading forecast...</div>
       </div>
 
-    <!-- Field Attendance Check-In / Check-Out -->
+      <!-- Field Attendance Check-In / Check-Out -->
       <div class="card">
         <h2>🛫 Who's Flying at Newbourne?</h2>
         <p id="my-flight-status">Status: Not checked in</p>
-        <label for="checkin-models">Models / Activity / Information (optional)</label>
-        <input type="text" id="checkin-models" placeholder="e.g. 2.4GHz - E-flite Apprentice" />
-        <button id="btn-check-in" onclick="checkInAtField()">Check In at Field</button>
-        <button id="btn-check-out" class="secondary hidden" onclick="checkOutFromField()">Check Out</button>
+
+        <div id="checkin-controls">
+          <label for="checkin-models">Models / Activity / Information (optional)</label>
+          <input type="text" id="checkin-models" placeholder="e.g. 2.4GHz - E-flite Apprentice" />
+
+          <label for="checkin-duration">Auto Check-Out Timer</label>
+          <select id="checkin-duration">
+            <option value="60">1 hour</option>
+            <option value="120" selected>2 hours</option>
+            <option value="180">3 hours</option>
+            <option value="240">4 hours</option>
+            <option value="360">6 hours</option>
+            <option value="0">Stay logged in until I check out</option>
+          </select>
+
+          <button type="button" id="btn-check-in" onclick="checkInAtField('card')">Check In at Field</button>
+        </div>
+
+        <div id="checkout-controls" class="hidden" style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="btn-extend-time" class="secondary" style="width: auto; flex: 1;" onclick="extendFieldTime(60)">+1 Hour</button>
+          <button type="button" id="btn-check-out" style="background: #dc2626; width: auto; flex: 1;" onclick="checkOutFromField()">Check Out Now</button>
+        </div>
+
         <p id="flight-message" style="color: red;"></p>
         <h3>Currently at the Field</h3>
         <div id="active-flyers-list">Loading...</div>
       </div>
     </div>
- 
+
     <!-- Club Information Noticeboard -->
      <div id="tab-rules" class="tab-panel hidden">
       <div class="card">
@@ -731,7 +798,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.7.261221';
+    const APP_VERSION = 'v.1.3.8.261224';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -1995,12 +2062,105 @@
     };
 
 
-        window.loadFieldAttendance = async function() {
+    let myActiveSession = null;
+    let fieldCountdownInterval = null;
+
+    function formatRemainingShort(ms) {
+      if (ms <= 0) return '0m left';
+      const totalMins = Math.ceil(ms / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return hrs > 0 ? `~${hrs}h ${mins}m left` : `~${mins}m left`;
+    }
+
+    function formatRemainingClock(ms) {
+      if (ms <= 0) return '00:00:00';
+      const totalSecs = Math.floor(ms / 1000);
+      const hrs = String(Math.floor(totalSecs / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSecs % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function updateFieldCountdowns() {
+      const now = Date.now();
+
+      const topTimer = document.getElementById('top-field-timer');
+      const cardStatus = document.getElementById('my-flight-status');
+
+      if (myActiveSession) {
+        const since = new Date(myActiveSession.checked_in_at).toLocaleTimeString('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+
+        if (myActiveSession.auto_checkout_at) {
+          const msLeft = new Date(myActiveSession.auto_checkout_at).getTime() - now;
+          if (msLeft <= 0) {
+            const expiredId = myActiveSession.id;
+            myActiveSession = null;
+            myActiveSessionId = null;
+            checkOutFromField(expiredId);
+            return;
+          }
+          const clock = formatRemainingClock(msLeft);
+          if (topTimer) {
+            topTimer.innerText = `Auto-out in ${clock}`;
+            topTimer.classList.remove('hidden');
+          }
+          if (cardStatus) {
+            cardStatus.innerText = `Status: Checked in since ${since} · Auto check-out in ${clock}`;
+          }
+        } else {
+          if (topTimer) {
+            topTimer.innerText = 'Manual check-out';
+            topTimer.classList.remove('hidden');
+          }
+          if (cardStatus) {
+            cardStatus.innerText = `Status: Checked in since ${since} (Manual check-out)`;
+          }
+        }
+      }
+
+      document.querySelectorAll('[data-auto-checkout]').forEach(el => {
+        const iso = el.getAttribute('data-auto-checkout');
+        if (!iso) {
+          el.innerText = 'Manual check-out';
+          return;
+        }
+        const msLeft = new Date(iso).getTime() - now;
+        el.innerText = msLeft > 0 ? formatRemainingShort(msLeft) : 'Checking out...';
+      });
+    }
+
+    function startFieldCountdownLoop() {
+      if (fieldCountdownInterval) return;
+      fieldCountdownInterval = setInterval(updateFieldCountdowns, 1000);
+    }
+
+    window.loadFieldAttendance = async function() {
       const list = document.getElementById('active-flyers-list');
       const statusEl = document.getElementById('my-flight-status');
-      const inBtn = document.getElementById('btn-check-in');
-      const outBtn = document.getElementById('btn-check-out');
+      const checkinControls = document.getElementById('checkin-controls');
+      const checkoutControls = document.getElementById('checkout-controls');
+
+      const stickyBar = document.getElementById('field-sticky-bar');
+      const topStatus = document.getElementById('top-field-status');
+      const topTimer = document.getElementById('top-field-timer');
+      const topDuration = document.getElementById('top-checkin-duration');
+      const topInBtn = document.getElementById('top-btn-checkin');
+      const topExtendBtn = document.getElementById('top-btn-extend');
+      const topOutBtn = document.getElementById('top-btn-checkout');
+
       const { data: { user } } = await db.auth.getUser();
+
+      const nowIso = new Date().toISOString();
+      await db
+        .from('field_sessions')
+        .update({ checked_out_at: nowIso })
+        .is('checked_out_at', null)
+        .not('auto_checkout_at', 'is', null)
+        .lte('auto_checkout_at', nowIso);
 
       const [activeRes, dirRes] = await Promise.all([
         db
@@ -2024,7 +2184,12 @@
 
       const active = activeRes.data || [];
       const mine = active.find(row => user && row.user_id === user.id);
+      myActiveSession = mine || null;
       myActiveSessionId = mine ? mine.id : null;
+
+      if (stickyBar && !document.querySelector('.tab-bar').classList.contains('hidden')) {
+        stickyBar.classList.remove('hidden');
+      }
 
       if (mine) {
         const since = new Date(mine.checked_in_at).toLocaleTimeString('en-GB', {
@@ -2032,17 +2197,34 @@
           minute: '2-digit'
         });
         statusEl.innerText = `Status: Checked in since ${since}`;
-        inBtn.classList.add('hidden');
-        outBtn.classList.remove('hidden');
+        if (checkinControls) checkinControls.classList.add('hidden');
+        if (checkoutControls) checkoutControls.classList.remove('hidden');
+
+        if (stickyBar) stickyBar.classList.add('checked-in');
+        if (topStatus) topStatus.innerText = `🟢 At Field (since ${since})`;
+        if (topDuration) topDuration.classList.add('hidden');
+        if (topInBtn) topInBtn.classList.add('hidden');
+        if (topExtendBtn) topExtendBtn.classList.remove('hidden');
+        if (topOutBtn) topOutBtn.classList.remove('hidden');
       } else {
         statusEl.innerText = 'Status: Not checked in';
-        inBtn.classList.remove('hidden');
-        outBtn.classList.add('hidden');
+        if (checkinControls) checkinControls.classList.remove('hidden');
+        if (checkoutControls) checkoutControls.classList.add('hidden');
+
+        if (stickyBar) stickyBar.classList.remove('checked-in');
+        if (topStatus) topStatus.innerText = '🛫 Field: Not checked in';
+        if (topTimer) topTimer.classList.add('hidden');
+        if (topDuration) topDuration.classList.remove('hidden');
+        if (topInBtn) topInBtn.classList.remove('hidden');
+        if (topExtendBtn) topExtendBtn.classList.add('hidden');
+        if (topOutBtn) topOutBtn.classList.add('hidden');
       }
 
       list.innerHTML = '';
       if (!active.length) {
         list.innerText = 'Nobody is checked in at the field right now.';
+        updateFieldCountdowns();
+        startFieldCountdownLoop();
         return;
       }
 
@@ -2078,6 +2260,15 @@
         title.innerText = `${displayName} · since ${time}`;
         info.appendChild(title);
 
+        const timerBadge = document.createElement('span');
+        timerBadge.className = 'badge';
+        timerBadge.style.marginLeft = '6px';
+        timerBadge.setAttribute('data-auto-checkout', entry.auto_checkout_at || '');
+        timerBadge.innerText = entry.auto_checkout_at
+          ? formatRemainingShort(new Date(entry.auto_checkout_at).getTime() - Date.now())
+          : 'Manual check-out';
+        info.appendChild(timerBadge);
+
         if (profile) {
           const clubBadge = getRenewalBadge(profile.renewal_date);
           if (clubBadge.css === 'renewal-expired') {
@@ -2110,13 +2301,14 @@
         row.appendChild(info);
         list.appendChild(row);
       });
+
+      updateFieldCountdowns();
+      startFieldCountdownLoop();
     };
 
-
-
-    window.checkInAtField = async function() {
+    window.checkInAtField = async function(source = 'card') {
       const msg = document.getElementById('flight-message');
-      msg.innerText = '';
+      if (msg) msg.innerText = '';
 
       if (myActiveSessionId) return;
 
@@ -2127,21 +2319,55 @@
       const profileModels = document.getElementById('rc-models').value.trim();
       const models_brought = modelsInput || profileModels || null;
 
+      const durSelect = source === 'top'
+        ? document.getElementById('top-checkin-duration')
+        : document.getElementById('checkin-duration');
+      const minutes = Number(durSelect ? durSelect.value : 120);
+      const auto_checkout_at = minutes > 0
+        ? new Date(Date.now() + minutes * 60 * 1000).toISOString()
+        : null;
+
       const { error } = await db
         .from('field_sessions')
         .insert([{
           user_id: user.id,
           member_name,
           member_email: user.email,
-          models_brought
+          models_brought,
+          auto_checkout_at
         }]);
 
       if (error) {
-        msg.innerText = error.message;
+        if (msg) msg.innerText = error.message;
+        alert('Could not check in: ' + error.message);
         return;
       }
 
       document.getElementById('checkin-models').value = '';
+      await loadFieldAttendance();
+      if (!document.getElementById('committee-section').classList.contains('hidden')) {
+        loadFieldLog();
+      }
+    };
+
+    window.extendFieldTime = async function(extraMinutes = 60) {
+      if (!myActiveSession) return;
+
+      const baseTime = myActiveSession.auto_checkout_at
+        ? Math.max(Date.now(), new Date(myActiveSession.auto_checkout_at).getTime())
+        : Date.now();
+      const newAutoOut = new Date(baseTime + extraMinutes * 60 * 1000).toISOString();
+
+      const { error } = await db
+        .from('field_sessions')
+        .update({ auto_checkout_at: newAutoOut })
+        .eq('id', myActiveSession.id);
+
+      if (error) {
+        alert('Could not extend time: ' + error.message);
+        return;
+      }
+
       await loadFieldAttendance();
       if (!document.getElementById('committee-section').classList.contains('hidden')) {
         loadFieldLog();
@@ -2158,7 +2384,8 @@
         .eq('id', targetId);
 
       if (error) {
-        document.getElementById('flight-message').innerText = error.message;
+        const msg = document.getElementById('flight-message');
+        if (msg) msg.innerText = error.message;
         return;
       }
 
@@ -2217,9 +2444,17 @@
         inTd.innerText = new Date(s.checked_in_at).toLocaleString('en-GB');
 
         const outTd = document.createElement('td');
-        outTd.innerText = s.checked_out_at
-          ? new Date(s.checked_out_at).toLocaleString('en-GB')
-          : 'Still at field';
+        if (s.checked_out_at) {
+          outTd.innerText = new Date(s.checked_out_at).toLocaleString('en-GB');
+        } else if (s.auto_checkout_at) {
+          const autoTime = new Date(s.auto_checkout_at).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          outTd.innerText = `Still at field (auto-out ${autoTime})`;
+        } else {
+          outTd.innerText = 'Still at field (manual)';
+        }
 
         const actionTd = document.createElement('td');
         if (!s.checked_out_at) {
