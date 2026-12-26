@@ -650,7 +650,7 @@
     </div>
 </div>
 
-      <!-- 3. COMMITTEE ONLY SECTION -->
+<!-- 3. COMMITTEE ONLY SECTION -->
       <div id="committee-section" class="card tab-panel hidden" style="border-top: 4px solid #d9534f;">
         <h2>🛡️ Committee Management</h2>
         <p style="font-size: 12px; color: #666; margin-top: -6px;">Running build: <strong id="committee-app-version"></strong></p>
@@ -671,6 +671,9 @@
           </button>
           <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('dev', this)">
             🐞 Dev / Bugs <span id="badge-sub-dev" class="nav-badge hidden">0</span>
+          </button>
+          <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('releases', this)">
+            🚀 Release Log
           </button>
         </div>
 
@@ -772,7 +775,6 @@
           <button type="button" class="secondary" onclick="exportSafetyReportsCSV()" style="width: auto; padding: 6px 12px;">Export Safety Reports CSV</button>
           <div id="committee-reports-list" style="margin-top: 10px;">Loading reports...</div>
         </div>
-      </div>
 
         <!-- SUB-TAB 5: DEV & BUG TRACKER -->
         <div id="committee-sub-dev" class="committee-subpanel hidden">
@@ -822,6 +824,42 @@
 
           <div id="committee-dev-list">Loading items...</div>
         </div>
+
+        <!-- SUB-TAB 6: PRODUCTION RELEASE LOG -->
+        <div id="committee-sub-releases" class="committee-subpanel hidden">
+          <h3 style="margin-top: 0;">🚀 Production Release Notes</h3>
+          <p style="font-size: 13px; color: #555;">
+            Track what was changed, updated, or fixed in each production build. Closed Dev/Bug tickets with a matching version number appear automatically below each release.
+          </p>
+
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <div style="flex: 1; min-width: 150px;">
+                <label for="rel-version-input" style="margin-top: 0;">Version Number</label>
+                <input type="text" id="rel-version-input" placeholder="e.g. v1.4.0" />
+              </div>
+              <div style="flex: 1; min-width: 150px;">
+                <label for="rel-date-input" style="margin-top: 0;">Release Date</label>
+                <input type="date" id="rel-date-input" />
+              </div>
+            </div>
+
+            <label for="rel-summary-input">Release Summary / Changes Made</label>
+            <textarea id="rel-summary-input" rows="3" placeholder="• Added committee sub-tabs
+• Added 30-day rolling chat limit
+• Fixed narrow dropdowns on mobile"></textarea>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+              <button type="button" onclick="submitReleaseNote()" style="flex: 1; min-width: 180px;">Publish Release Note</button>
+              <button type="button" class="secondary" onclick="exportReleaseNotesCSV()" style="width: auto; padding: 10px 14px;">Export Release Log CSV</button>
+            </div>
+            <p id="rel-message" style="color: green; margin: 4px 0 0;"></p>
+          </div>
+
+          <div id="committee-releases-list">Loading release log...</div>
+        </div>
+      </div>
+
 
   <footer id="app-version" style="text-align: center; font-size: 12px; color: #666; margin: 20px 0;"></footer>
 
@@ -1214,6 +1252,7 @@
         loadFieldLog();
         loadCommitteeReports();
         loadDevRequests();
+        loadReleaseNotes();
         startCommitteeRealtime();
 
       }
@@ -4005,6 +4044,511 @@
       URL.revokeObjectURL(url);
     };
 
+    let pendingDeleteRelease = null;
+
+    window.loadReleaseNotes = async function() {
+      const container = document.getElementById('committee-releases-list');
+      if (!container) return;
+
+      const dateInput = document.getElementById('rel-date-input');
+      if (dateInput && !dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      const verInput = document.getElementById('rel-version-input');
+      const currentBuildEl = document.getElementById('committee-app-version');
+      if (verInput && !verInput.value && currentBuildEl) {
+        verInput.value = currentBuildEl.innerText.trim();
+      }
+
+      const [relRes, closedDevRes] = await Promise.all([
+        db
+          .from('release_notes')
+          .select('*')
+          .order('released_date', { ascending: false })
+          .order('created_at', { ascending: false }),
+        db
+          .from('dev_requests')
+          .select('*')
+          .eq('status', 'Closed')
+          .not('resolved_version', 'is', null)
+          .order('created_at', { ascending: false })
+      ]);
+
+      if (relRes.error) {
+        container.innerText = 'Could not load release notes: ' + relRes.error.message;
+        return;
+      }
+
+      const notes = relRes.data || [];
+      const closedTickets = closedDevRes.data || [];
+
+      const ticketsByVersion = new Map();
+      closedTickets.forEach(t => {
+        const key = (t.resolved_version || '').trim().toLowerCase();
+        if (!key) return;
+        if (!ticketsByVersion.has(key)) ticketsByVersion.set(key, []);
+        ticketsByVersion.get(key).push(t);
+      });
+
+      const notedVersions = new Set(notes.map(n => n.version_number.trim().toLowerCase()));
+      const autoOnlyVersions = [];
+      ticketsByVersion.forEach((items, key) => {
+        if (!notedVersions.has(key)) {
+          autoOnlyVersions.push({
+            id: null,
+            version_number: items[0].resolved_version.trim(),
+            released_date: null,
+            summary: null,
+            author_name: null,
+            tickets: items
+          });
+        }
+      });
+
+      const combined = [
+        ...notes.map(n => ({
+          ...n,
+          tickets: ticketsByVersion.get(n.version_number.trim().toLowerCase()) || []
+        })),
+        ...autoOnlyVersions
+      ];
+
+      container.innerHTML = '';
+      if (!combined.length) {
+        container.innerText = 'No production release notes logged yet.';
+        return;
+      }
+
+      combined.forEach(rel => {
+        const card = document.createElement('div');
+        card.style.border = '1px solid #cbd5e1';
+        card.style.borderLeft = '4px solid #16a34a';
+        card.style.borderRadius = '8px';
+        card.style.padding = '12px 14px';
+        card.style.marginBottom = '12px';
+        card.style.background = '#ffffff';
+
+        // --- VIEW MODE CONTAINER ---
+        const viewBox = document.createElement('div');
+        if (rel.id) viewBox.id = `rel-view-${rel.id}`;
+
+        const header = document.createElement('div');
+        header.style.display = 'flex';
+        header.style.justifyContent = 'space-between';
+        header.style.alignItems = 'center';
+        header.style.flexWrap = 'wrap';
+        header.style.gap = '6px';
+
+        const title = document.createElement('strong');
+        title.style.fontSize = '16px';
+        title.innerText = `🚀 ${rel.version_number}`;
+        header.appendChild(title);
+
+        if (rel.released_date) {
+          const dateBadge = document.createElement('span');
+          dateBadge.className = 'badge renewal-ok';
+          dateBadge.innerText = new Date(rel.released_date).toLocaleDateString('en-GB');
+          header.appendChild(dateBadge);
+        }
+
+        viewBox.appendChild(header);
+
+        if (rel.author_name) {
+          const meta = document.createElement('div');
+          meta.style.fontSize = '12px';
+          meta.style.color = '#666';
+          meta.style.marginTop = '2px';
+          meta.innerText = `Published by ${rel.author_name}`;
+          viewBox.appendChild(meta);
+        }
+
+        if (rel.summary) {
+          const summaryEl = document.createElement('p');
+          summaryEl.style.margin = '8px 0';
+          summaryEl.style.whiteSpace = 'pre-wrap';
+          summaryEl.innerText = rel.summary;
+          viewBox.appendChild(summaryEl);
+        }
+
+        if (rel.tickets && rel.tickets.length) {
+          const listTitle = document.createElement('div');
+          listTitle.style.fontSize = '13px';
+          listTitle.style.fontWeight = 'bold';
+          listTitle.style.marginTop = '8px';
+          listTitle.style.color = '#334155';
+          listTitle.innerText = `Closed Tickets Included (${rel.tickets.length}):`;
+          viewBox.appendChild(listTitle);
+
+          const ul = document.createElement('ul');
+          ul.style.margin = '4px 0 6px 18px';
+          ul.style.padding = '0';
+          ul.style.fontSize = '13px';
+
+          rel.tickets.forEach(t => {
+            const li = document.createElement('li');
+            li.style.marginBottom = '3px';
+            const prefix = t.request_type === 'Bug' ? '🐞 Fixed:' : '✨ Added:';
+            li.innerText = `${prefix} ${t.title}${t.resolution_notes ? ` — ${t.resolution_notes}` : ''}`;
+            ul.appendChild(li);
+          });
+
+          viewBox.appendChild(ul);
+        }
+
+        if (rel.id) {
+          const btnRow = document.createElement('div');
+          btnRow.style.display = 'flex';
+          btnRow.style.gap = '8px';
+          btnRow.style.marginTop = '8px';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'secondary';
+          editBtn.style.width = 'auto';
+          editBtn.style.padding = '5px 12px';
+          editBtn.style.margin = '0';
+          editBtn.innerText = 'Edit';
+          editBtn.onclick = () => toggleEditReleaseNote(rel.id, true);
+          btnRow.appendChild(editBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.style.width = 'auto';
+          delBtn.style.padding = '5px 12px';
+          delBtn.style.margin = '0';
+          delBtn.style.background = '#dc2626';
+          delBtn.innerText = 'Delete Note';
+          delBtn.onclick = () => openDeleteReleaseModal(rel.id, rel.version_number);
+          btnRow.appendChild(delBtn);
+
+          viewBox.appendChild(btnRow);
+        }
+
+        card.appendChild(viewBox);
+
+        // --- INLINE EDIT MODE CONTAINER (only for manual release notes) ---
+        if (rel.id) {
+          const editBox = document.createElement('div');
+          editBox.id = `rel-edit-${rel.id}`;
+          editBox.className = 'hidden';
+
+          const editRow = document.createElement('div');
+          editRow.style.display = 'flex';
+          editRow.style.gap = '8px';
+          editRow.style.flexWrap = 'wrap';
+
+          const verWrap = document.createElement('div');
+          verWrap.style.flex = '1';
+          verWrap.style.minWidth = '140px';
+          const verLbl = document.createElement('label');
+          verLbl.style.marginTop = '0';
+          verLbl.innerText = 'Version Number';
+          const editVerInput = document.createElement('input');
+          editVerInput.type = 'text';
+          editVerInput.id = `rel-edit-ver-${rel.id}`;
+          editVerInput.value = rel.version_number;
+          verWrap.appendChild(verLbl);
+          verWrap.appendChild(editVerInput);
+
+          const dateWrap = document.createElement('div');
+          dateWrap.style.flex = '1';
+          dateWrap.style.minWidth = '140px';
+          const dateLbl = document.createElement('label');
+          dateLbl.style.marginTop = '0';
+          dateLbl.innerText = 'Release Date';
+          const editDateInput = document.createElement('input');
+          editDateInput.type = 'date';
+          editDateInput.id = `rel-edit-date-${rel.id}`;
+          editDateInput.value = rel.released_date || '';
+          dateWrap.appendChild(dateLbl);
+          dateWrap.appendChild(editDateInput);
+
+          editRow.appendChild(verWrap);
+          editRow.appendChild(dateWrap);
+          editBox.appendChild(editRow);
+
+          const sumLbl = document.createElement('label');
+          sumLbl.innerText = 'Release Summary / Changes Made';
+          const editSumInput = document.createElement('textarea');
+          editSumInput.id = `rel-edit-sum-${rel.id}`;
+          editSumInput.rows = 3;
+          editSumInput.value = rel.summary || '';
+          editBox.appendChild(sumLbl);
+          editBox.appendChild(editSumInput);
+
+          const editBtnRow = document.createElement('div');
+          editBtnRow.style.display = 'flex';
+          editBtnRow.style.gap = '8px';
+          editBtnRow.style.marginTop = '6px';
+
+          const saveEditBtn = document.createElement('button');
+          saveEditBtn.type = 'button';
+          saveEditBtn.style.width = 'auto';
+          saveEditBtn.style.padding = '6px 14px';
+          saveEditBtn.style.margin = '0';
+          saveEditBtn.innerText = 'Save Changes';
+          saveEditBtn.onclick = () => saveEditedReleaseNote(rel.id);
+
+          const cancelEditBtn = document.createElement('button');
+          cancelEditBtn.type = 'button';
+          cancelEditBtn.className = 'secondary';
+          cancelEditBtn.style.width = 'auto';
+          cancelEditBtn.style.padding = '6px 14px';
+          cancelEditBtn.style.margin = '0';
+          cancelEditBtn.innerText = 'Cancel';
+          cancelEditBtn.onclick = () => toggleEditReleaseNote(rel.id, false);
+
+          editBtnRow.appendChild(saveEditBtn);
+          editBtnRow.appendChild(cancelEditBtn);
+          editBox.appendChild(editBtnRow);
+
+          card.appendChild(editBox);
+        }
+
+        container.appendChild(card);
+      });
+    };
+
+    window.toggleEditReleaseNote = function(noteId, isEditing) {
+      const viewBox = document.getElementById(`rel-view-${noteId}`);
+      const editBox = document.getElementById(`rel-edit-${noteId}`);
+      if (!viewBox || !editBox) return;
+
+      if (isEditing) {
+        viewBox.classList.add('hidden');
+        editBox.classList.remove('hidden');
+      } else {
+        editBox.classList.add('hidden');
+        viewBox.classList.remove('hidden');
+      }
+    };
+
+    window.saveEditedReleaseNote = async function(noteId) {
+      const version_number = document.getElementById(`rel-edit-ver-${noteId}`).value.trim();
+      const released_date = document.getElementById(`rel-edit-date-${noteId}`).value;
+      const summary = document.getElementById(`rel-edit-sum-${noteId}`).value.trim();
+
+      if (!version_number || !summary) {
+        alert('Please enter both a version number and a summary.');
+        return;
+      }
+
+      const { error } = await db
+        .from('release_notes')
+        .update({ version_number, released_date, summary })
+        .eq('id', noteId);
+
+      if (error) {
+        alert('Could not update release note: ' + error.message);
+        return;
+      }
+
+      loadReleaseNotes();
+      alert('Release note updated!');
+    };
+
+    window.submitReleaseNote = async function() {
+      const msg = document.getElementById('rel-message');
+      msg.style.color = 'red';
+      msg.innerText = '';
+
+      const version_number = document.getElementById('rel-version-input').value.trim();
+      const released_date = document.getElementById('rel-date-input').value || new Date().toISOString().slice(0, 10);
+      const summary = document.getElementById('rel-summary-input').value.trim();
+
+      if (!version_number || !summary) {
+        msg.innerText = 'Please enter both a version number and a summary of changes.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const author_name = savedName || user.email;
+
+      const { error } = await db
+        .from('release_notes')
+        .insert([{
+          version_number,
+          released_date,
+          summary,
+          author_name
+        }]);
+
+      if (error) {
+        msg.innerText = 'Could not save release note: ' + error.message;
+        return;
+      }
+
+      document.getElementById('rel-summary-input').value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Release note published!';
+      loadReleaseNotes();
+    };
+
+    window.openDeleteReleaseModal = function(noteId, versionLabel) {
+      pendingDeleteRelease = { id: noteId, version: versionLabel };
+      document.getElementById('del-rel-modal-label').innerText = versionLabel;
+
+      const input = document.getElementById('del-rel-confirm-input');
+      const btn = document.getElementById('del-rel-confirm-btn');
+      const err = document.getElementById('del-rel-modal-error');
+
+      input.value = '';
+      err.innerText = '';
+      btn.innerText = 'Delete Note';
+      btn.disabled = true;
+      btn.style.opacity = '0.45';
+      btn.style.cursor = 'not-allowed';
+
+      document.getElementById('delete-release-modal').classList.remove('hidden');
+    };
+
+    window.closeDeleteReleaseModal = function() {
+      pendingDeleteRelease = null;
+      document.getElementById('delete-release-modal').classList.add('hidden');
+    };
+
+    window.checkDeleteReleaseInput = function() {
+      const val = document.getElementById('del-rel-confirm-input').value.trim().toUpperCase();
+      const btn = document.getElementById('del-rel-confirm-btn');
+      const isValid = val === 'DELETE';
+
+      btn.disabled = !isValid;
+      btn.style.opacity = isValid ? '1' : '0.45';
+      btn.style.cursor = isValid ? 'pointer' : 'not-allowed';
+    };
+
+    window.confirmDeleteReleaseNote = async function() {
+      if (!pendingDeleteRelease) return;
+
+      const input = document.getElementById('del-rel-confirm-input');
+      if (input.value.trim().toUpperCase() !== 'DELETE') return;
+
+      const btn = document.getElementById('del-rel-confirm-btn');
+      const err = document.getElementById('del-rel-modal-error');
+      const { id: noteId } = pendingDeleteRelease;
+
+      btn.disabled = true;
+      btn.innerText = 'Deleting...';
+      err.innerText = '';
+
+      const { error } = await db
+        .from('release_notes')
+        .delete()
+        .eq('id', noteId);
+
+      if (error) {
+        err.innerText = 'Could not delete release note: ' + error.message;
+        btn.disabled = false;
+        btn.innerText = 'Delete Note';
+        return;
+      }
+
+      closeDeleteReleaseModal();
+      loadReleaseNotes();
+    };
+
+    window.exportReleaseNotesCSV = async function() {
+      const [relRes, closedDevRes] = await Promise.all([
+        db
+          .from('release_notes')
+          .select('*')
+          .order('released_date', { ascending: false })
+          .order('created_at', { ascending: false }),
+        db
+          .from('dev_requests')
+          .select('*')
+          .eq('status', 'Closed')
+          .not('resolved_version', 'is', null)
+          .order('created_at', { ascending: false })
+      ]);
+
+      if (relRes.error) {
+        alert('Could not export Release Log CSV: ' + relRes.error.message);
+        return;
+      }
+
+      const notes = relRes.data || [];
+      const closedTickets = closedDevRes.data || [];
+
+      const ticketsByVersion = new Map();
+      closedTickets.forEach(t => {
+        const key = (t.resolved_version || '').trim().toLowerCase();
+        if (!key) return;
+        if (!ticketsByVersion.has(key)) ticketsByVersion.set(key, []);
+        ticketsByVersion.get(key).push(t);
+      });
+
+      const notedVersions = new Set(notes.map(n => n.version_number.trim().toLowerCase()));
+      const autoOnlyVersions = [];
+      ticketsByVersion.forEach((items, key) => {
+        if (!notedVersions.has(key)) {
+          autoOnlyVersions.push({
+            version_number: items[0].resolved_version.trim(),
+            released_date: null,
+            summary: '',
+            author_name: 'Auto-grouped from closed tickets',
+            tickets: items
+          });
+        }
+      });
+
+      const combined = [
+        ...notes.map(n => ({
+          ...n,
+          tickets: ticketsByVersion.get(n.version_number.trim().toLowerCase()) || []
+        })),
+        ...autoOnlyVersions
+      ];
+
+      if (!combined.length) {
+        alert('No release notes or closed versioned tickets to export yet.');
+        return;
+      }
+
+      const escapeCSV = (val) => {
+        if (val === null || val === undefined) return '""';
+        const str = String(val).replace(/"/g, '""');
+        return `"${str}"`;
+      };
+
+      const headers = [
+        'Version',
+        'Release Date',
+        'Release Summary',
+        'Closed Tickets Included',
+        'Published By'
+      ];
+
+      const rows = combined.map(rel => {
+        const ticketLines = (rel.tickets || []).map(t => {
+          const prefix = t.request_type === 'Bug' ? '[Bug Fixed]' : '[Dev Added]';
+          return `${prefix} ${t.title}${t.resolution_notes ? ` (${t.resolution_notes})` : ''}`;
+        }).join('\n');
+
+        return [
+          escapeCSV(rel.version_number),
+          escapeCSV(rel.released_date ? new Date(rel.released_date).toLocaleDateString('en-GB') : ''),
+          escapeCSV(rel.summary || ''),
+          escapeCSV(ticketLines),
+          escapeCSV(rel.author_name || '')
+        ].join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `OMHC-release-log-${today}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    };
+
     window.loadClassifieds = async function() {
       const container = document.getElementById('classifieds-list');
       const { data: { user } } = await db.auth.getUser();
@@ -5052,6 +5596,42 @@
 
   </script>
 
+  <!-- DELETE RELEASE NOTE CONFIRMATION MODAL -->
+  <div id="delete-release-modal" class="hidden" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+    <div class="card" style="max-width: 420px; width: 100%; margin: 0; border-top: 4px solid #dc2626;">
+      <h3 style="margin-top: 0; color: #b91c1c;">⚠️ Delete Release Note</h3>
+      <p style="font-size: 14px; margin-bottom: 8px;">
+        You are about to permanently remove the release note for:
+      </p>
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px; margin-bottom: 12px; font-size: 14px;">
+        <strong id="del-rel-modal-label">Version</strong>
+      </div>
+      <p style="font-size: 13px; color: #475569; margin-bottom: 10px;">
+        (Closed Dev/Bug tickets will not be deleted.) Type <strong>DELETE</strong> below to unlock the delete button:
+      </p>
+      <input
+        type="text"
+        id="del-rel-confirm-input"
+        autocomplete="off"
+        autocapitalize="characters"
+        placeholder="Type DELETE to confirm"
+        oninput="checkDeleteReleaseInput()"
+      />
+      <p id="del-rel-modal-error" style="color: #b91c1c; font-size: 13px; margin: 4px 0;"></p>
+      <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <button type="button" class="secondary" onclick="closeDeleteReleaseModal()" style="flex: 1;">Cancel</button>
+        <button
+          type="button"
+          id="del-rel-confirm-btn"
+          disabled
+          onclick="confirmDeleteReleaseNote()"
+          style="flex: 1; background: #dc2626; opacity: 0.45; cursor: not-allowed;"
+        >
+          Delete Note
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- DELETE MEMBER CONFIRMATION MODAL -->
   <div id="delete-member-modal" class="hidden" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
@@ -5089,7 +5669,6 @@
       </div>
     </div>
   </div>
-
 
 </body>
 </html>
