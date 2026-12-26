@@ -669,6 +669,9 @@
           <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('safety', this)">
             ⚠️ Safety Reports <span id="badge-sub-safety" class="nav-badge hidden">0</span>
           </button>
+          <button type="button" class="committee-subbtn" onclick="switchCommitteeSubTab('dev', this)">
+            🐞 Dev / Bugs <span id="badge-sub-dev" class="nav-badge hidden">0</span>
+          </button>
         </div>
 
         <!-- SUB-TAB 1: MEMBERS -->
@@ -771,6 +774,54 @@
         </div>
       </div>
 
+        <!-- SUB-TAB 5: DEV & BUG TRACKER -->
+        <div id="committee-sub-dev" class="committee-subpanel hidden">
+          <h3 style="margin-top: 0;">🐞 Portal Developments &amp; Bug Reports</h3>
+          <p style="font-size: 13px; color: #555;">Log portal bugs or new feature ideas for the committee to track and prioritise.</p>
+
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <div style="flex: 1; min-width: 150px;">
+                <label for="dev-req-type" style="margin-top: 0;">Type</label>
+                <select id="dev-req-type">
+                  <option value="Bug">🐞 Bug (Something broken)</option>
+                  <option value="Development">✨ Development (New idea / tweak)</option>
+                </select>
+              </div>
+              <div style="flex: 1; min-width: 150px;">
+                <label for="dev-req-priority" style="margin-top: 0;">Priority</label>
+                <select id="dev-req-priority">
+                  <option value="High">🔴 High</option>
+                  <option value="Medium" selected>🟡 Medium</option>
+                  <option value="Low">🟢 Low</option>
+                </select>
+              </div>
+            </div>
+
+            <label for="dev-req-title">Short Summary</label>
+            <input type="text" id="dev-req-title" placeholder="e.g. Gallery photo rotation on iPhone" />
+
+            <label for="dev-req-details">Details / Steps to Reproduce</label>
+            <textarea id="dev-req-details" rows="3" placeholder="Describe what happened or what you would like added..."></textarea>
+
+            <button type="button" onclick="submitDevRequest()">Submit Item</button>
+            <p id="dev-req-message" style="color: green; margin: 4px 0 0;"></p>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+            <select id="dev-filter-status" onchange="loadDevRequests()" style="width: auto; margin: 0;">
+              <option value="OpenOnly" selected>Open &amp; In Progress</option>
+              <option value="BugsOnly">🐞 Open Bugs Only</option>
+              <option value="All">All Items (including Closed)</option>
+            </select>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="secondary" onclick="loadDevRequests()" style="width: auto; padding: 6px 12px; margin: 0;">Refresh List</button>
+              <button type="button" class="secondary" onclick="exportDevRequestsCSV()" style="width: auto; padding: 6px 12px; margin: 0;">Export Dev / Bugs CSV</button>
+            </div>
+          </div>
+
+          <div id="committee-dev-list">Loading items...</div>
+        </div>
 
   <footer id="app-version" style="text-align: center; font-size: 12px; color: #666; margin: 20px 0;"></footer>
 
@@ -798,7 +849,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_GLbEpokA8zxyek4tUwLxHA_6EJnstM-';
     const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = 'v.1.3.8.261224';
+    const APP_VERSION = 'v.1.3.9.261226';
     document.getElementById('app-version').innerText = `OMHC Portal · ${APP_VERSION}`;
 
     const loginVersionEl = document.getElementById('login-app-version');
@@ -1162,6 +1213,7 @@
         loadLoginAudit();
         loadFieldLog();
         loadCommitteeReports();
+        loadDevRequests();
         startCommitteeRealtime();
 
       }
@@ -2523,6 +2575,11 @@
           { event: '*', schema: 'public', table: 'login_audit' },
           () => loadLoginAudit()
         )
+     .on(
+       'postgres_changes',
+       { event: '*', schema: 'public', table: 'dev_requests' },
+       () => loadDevRequests()
+     )
         .subscribe();
     }
 
@@ -3634,6 +3691,247 @@
       alert('Safety report updated!');
     };
 
+    window.loadDevRequests = async function() {
+      const container = document.getElementById('committee-dev-list');
+      if (!container) return;
+
+      const filterEl = document.getElementById('dev-filter-status');
+      const filterVal = filterEl ? filterEl.value : 'OpenOnly';
+      const currentBuildEl = document.getElementById('committee-app-version');
+      const currentBuild = currentBuildEl ? currentBuildEl.innerText.trim() : '';
+
+      const { data: items, error } = await db
+        .from('dev_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        container.innerText = 'Could not load items: ' + error.message;
+        return;
+      }
+
+      const allItems = items || [];
+      const openCount = allItems.filter(i => i.status !== 'Closed').length;
+      setTabBadge('badge-sub-dev', openCount);
+
+      // Sort: Open/In Progress first, Bugs before Developments, High -> Medium -> Low priority
+      const priorityRank = { High: 1, Medium: 2, Low: 3 };
+      const typeRank = { Bug: 1, Development: 2 };
+
+      const filtered = allItems
+        .filter(item => {
+          if (filterVal === 'OpenOnly') return item.status !== 'Closed';
+          if (filterVal === 'BugsOnly') return item.status !== 'Closed' && item.request_type === 'Bug';
+          return true;
+        })
+        .sort((a, b) => {
+          const aClosed = a.status === 'Closed' ? 1 : 0;
+          const bClosed = b.status === 'Closed' ? 1 : 0;
+          if (aClosed !== bClosed) return aClosed - bClosed;
+          if (typeRank[a.request_type] !== typeRank[b.request_type]) {
+            return typeRank[a.request_type] - typeRank[b.request_type];
+          }
+          return (priorityRank[a.priority] || 9) - (priorityRank[b.priority] || 9);
+        });
+
+      container.innerHTML = '';
+      if (!filtered.length) {
+        container.innerText = 'No items match this filter.';
+        return;
+      }
+
+      filtered.forEach(item => {
+        const isBug = item.request_type === 'Bug';
+        const row = document.createElement('div');
+        row.style.borderTop = '1px solid #ddd';
+        row.style.borderLeft = isBug ? '4px solid #dc2626' : '4px solid #0066cc';
+        row.style.padding = '12px 10px';
+        row.style.marginTop = '8px';
+        row.style.background = item.status === 'Closed' ? '#f8fafc' : '#ffffff';
+
+        // Badges line: Type + Priority + Resolved Version (if set)
+        const badgeLine = document.createElement('div');
+        badgeLine.style.display = 'flex';
+        badgeLine.style.flexWrap = 'wrap';
+        badgeLine.style.gap = '6px';
+        badgeLine.style.marginBottom = '6px';
+
+        const typeBadge = document.createElement('span');
+        typeBadge.className = isBug ? 'badge renewal-expired' : 'badge';
+        if (!isBug) {
+          typeBadge.style.background = '#e0f2fe';
+          typeBadge.style.color = '#0369a1';
+          typeBadge.style.fontWeight = 'bold';
+        }
+        typeBadge.innerText = isBug ? '🐞 Bug' : '✨ Development';
+        badgeLine.appendChild(typeBadge);
+
+        const prioBadge = document.createElement('span');
+        prioBadge.className = item.priority === 'High'
+          ? 'badge renewal-expired'
+          : item.priority === 'Medium'
+            ? 'badge renewal-soon'
+            : 'badge renewal-ok';
+        prioBadge.innerText = `${item.priority} Priority`;
+        badgeLine.appendChild(prioBadge);
+
+        if (item.resolved_version) {
+          const verBadge = document.createElement('span');
+          verBadge.className = 'badge renewal-ok';
+          verBadge.innerText = `🚀 ${item.resolved_version}`;
+          badgeLine.appendChild(verBadge);
+        }
+
+        row.appendChild(badgeLine);
+
+        const titleEl = document.createElement('strong');
+        titleEl.style.fontSize = '15px';
+        titleEl.innerText = item.title;
+        row.appendChild(titleEl);
+
+        const metaEl = document.createElement('div');
+        metaEl.style.fontSize = '12px';
+        metaEl.style.color = '#666';
+        metaEl.innerText = `Logged by ${item.author_name} · ${new Date(item.created_at).toLocaleDateString('en-GB')}`;
+        row.appendChild(metaEl);
+
+        const body = document.createElement('p');
+        body.style.margin = '8px 0';
+        body.style.whiteSpace = 'pre-wrap';
+        body.innerText = item.details;
+        row.appendChild(body);
+
+        // Controls row: Status + Priority + Version input
+        const controls = document.createElement('div');
+        controls.style.display = 'flex';
+        controls.style.gap = '8px';
+        controls.style.flexWrap = 'wrap';
+        controls.style.alignItems = 'center';
+
+        const statusSel = document.createElement('select');
+        statusSel.id = `dev-status-${item.id}`;
+        statusSel.style.width = 'auto';
+        ['Open', 'In Progress', 'Closed'].forEach(st => {
+          const opt = document.createElement('option');
+          opt.value = st;
+          opt.innerText = st;
+          if (item.status === st) opt.selected = true;
+          statusSel.appendChild(opt);
+        });
+        controls.appendChild(statusSel);
+
+        const prioSel = document.createElement('select');
+        prioSel.id = `dev-prio-${item.id}`;
+        prioSel.style.width = 'auto';
+        ['High', 'Medium', 'Low'].forEach(pr => {
+          const opt = document.createElement('option');
+          opt.value = pr;
+          opt.innerText = `${pr} Priority`;
+          if (item.priority === pr) opt.selected = true;
+          prioSel.appendChild(opt);
+        });
+        controls.appendChild(prioSel);
+
+        const verInput = document.createElement('input');
+        verInput.type = 'text';
+        verInput.id = `dev-ver-${item.id}`;
+        verInput.style.width = 'auto';
+        verInput.style.minWidth = '155px';
+        verInput.style.flex = '1';
+        verInput.placeholder = currentBuild ? `Version (e.g. ${currentBuild})` : 'Closed in version (e.g. v1.4.0)';
+        verInput.value = item.resolved_version || '';
+        controls.appendChild(verInput);
+
+        row.appendChild(controls);
+
+        const notesInput = document.createElement('textarea');
+        notesInput.id = `dev-notes-${item.id}`;
+        notesInput.rows = 2;
+        notesInput.placeholder = 'Resolution / progress notes...';
+        notesInput.value = item.resolution_notes || '';
+        row.appendChild(notesInput);
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.style.width = 'auto';
+        saveBtn.style.padding = '6px 12px';
+        saveBtn.innerText = 'Save Update';
+        saveBtn.onclick = () => updateDevRequest(item.id);
+        row.appendChild(saveBtn);
+
+        container.appendChild(row);
+      });
+    };
+
+    window.submitDevRequest = async function() {
+      const msg = document.getElementById('dev-req-message');
+      msg.style.color = 'red';
+      msg.innerText = '';
+
+      const request_type = document.getElementById('dev-req-type').value;
+      const priority = document.getElementById('dev-req-priority').value;
+      const title = document.getElementById('dev-req-title').value.trim();
+      const details = document.getElementById('dev-req-details').value.trim();
+
+      if (!title || !details) {
+        msg.innerText = 'Please enter both a short summary and details.';
+        return;
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const savedName = document.getElementById('full-name').value.trim();
+      const author_name = savedName || user.email;
+
+      const { error } = await db
+        .from('dev_requests')
+        .insert([{
+          created_by: user.id,
+          author_name,
+          author_email: user.email,
+          request_type,
+          priority,
+          title,
+          details
+        }]);
+
+      if (error) {
+        msg.innerText = 'Could not submit: ' + error.message;
+        return;
+      }
+
+      document.getElementById('dev-req-title').value = '';
+      document.getElementById('dev-req-details').value = '';
+      msg.style.color = 'green';
+      msg.innerText = 'Item logged!';
+      loadDevRequests();
+    };
+
+    window.updateDevRequest = async function(itemId) {
+      const status = document.getElementById(`dev-status-${itemId}`).value;
+      const priority = document.getElementById(`dev-prio-${itemId}`).value;
+      const verInput = document.getElementById(`dev-ver-${itemId}`);
+      const resolved_version = verInput.value.trim() || null;
+      const resolution_notes = document.getElementById(`dev-notes-${itemId}`).value.trim() || null;
+
+      if (status === 'Closed' && !resolved_version) {
+        alert('Please enter the version number this item was closed in before setting status to Closed.');
+        verInput.focus();
+        return;
+      }
+
+      const { error } = await db
+        .from('dev_requests')
+        .update({ status, priority, resolved_version, resolution_notes })
+        .eq('id', itemId);
+
+      if (error) {
+        alert('Could not update item: ' + error.message);
+        return;
+      }
+
+      loadDevRequests();
+      alert('Item updated!');
+    };
 
     let currentClassifiedFilter = 'All';
 
@@ -3643,6 +3941,68 @@
         btn.classList.toggle('active', btn.dataset.filter === filterValue);
       });
       loadClassifieds();
+    };
+
+    window.exportDevRequestsCSV = async function() {
+      const { data: items, error } = await db
+        .from('dev_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        alert('Could not export Dev / Bugs CSV: ' + error.message);
+        return;
+      }
+
+      if (!items || !items.length) {
+        alert('No Dev or Bug items to export yet.');
+        return;
+      }
+
+      const escapeCSV = (val) => {
+        if (val === null || val === undefined) return '""';
+        const str = String(val).replace(/"/g, '""');
+        return `"${str}"`;
+      };
+
+      const headers = [
+        'Date Logged',
+        'Type',
+        'Priority',
+        'Status',
+        'Resolved Version',
+        'Title',
+        'Details',
+        'Resolution Notes',
+        'Logged By',
+        'Email'
+      ];
+
+      const rows = items.map(item => [
+        escapeCSV(new Date(item.created_at).toLocaleString('en-GB')),
+        escapeCSV(item.request_type),
+        escapeCSV(item.priority),
+        escapeCSV(item.status),
+        escapeCSV(item.resolved_version || ''),
+        escapeCSV(item.title),
+        escapeCSV(item.details),
+        escapeCSV(item.resolution_notes || ''),
+        escapeCSV(item.author_name),
+        escapeCSV(item.author_email)
+      ].join(','));
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `OMHC-dev-bugs-${today}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     };
 
     window.loadClassifieds = async function() {
@@ -4450,6 +4810,8 @@
       alert(`${memberLabel} has been signed out of all devices.`);
     };
 
+    let pendingDeleteTarget = null;
+
     window.committeeDeleteMember = async function(memberId, memberLabel) {
       const { data: { user } } = await db.auth.getUser();
       if (user && user.id === memberId) {
@@ -4457,19 +4819,64 @@
         return;
       }
 
-      if (!confirm(`Permanently delete ${memberLabel}? This removes their login, profile, and posts.`)) {
-        return;
-      }
+      pendingDeleteTarget = { id: memberId, label: memberLabel };
+      document.getElementById('del-modal-label').innerText = memberLabel;
+
+      const input = document.getElementById('del-modal-confirm-input');
+      const btn = document.getElementById('del-modal-confirm-btn');
+      const err = document.getElementById('del-modal-error');
+
+      input.value = '';
+      err.innerText = '';
+      btn.innerText = 'Delete Member';
+      btn.disabled = true;
+      btn.style.opacity = '0.45';
+      btn.style.cursor = 'not-allowed';
+
+      document.getElementById('delete-member-modal').classList.remove('hidden');
+    };
+
+    window.closeDeleteMemberModal = function() {
+      pendingDeleteTarget = null;
+      document.getElementById('delete-member-modal').classList.add('hidden');
+    };
+
+    window.checkDeleteMemberInput = function() {
+      const val = document.getElementById('del-modal-confirm-input').value.trim().toUpperCase();
+      const btn = document.getElementById('del-modal-confirm-btn');
+      const isValid = val === 'DELETE';
+
+      btn.disabled = !isValid;
+      btn.style.opacity = isValid ? '1' : '0.45';
+      btn.style.cursor = isValid ? 'pointer' : 'not-allowed';
+    };
+
+    window.confirmDeleteMember = async function() {
+      if (!pendingDeleteTarget) return;
+
+      const input = document.getElementById('del-modal-confirm-input');
+      if (input.value.trim().toUpperCase() !== 'DELETE') return;
+
+      const btn = document.getElementById('del-modal-confirm-btn');
+      const err = document.getElementById('del-modal-error');
+      const { id: memberId, label: memberLabel } = pendingDeleteTarget;
+
+      btn.disabled = true;
+      btn.innerText = 'Deleting...';
+      err.innerText = '';
 
       const { error } = await db.rpc('committee_delete_member', {
         target_user_id: memberId
       });
 
       if (error) {
-        alert('Could not delete member: ' + error.message);
+        err.innerText = 'Could not delete member: ' + error.message;
+        btn.disabled = false;
+        btn.innerText = 'Delete Member';
         return;
       }
 
+      closeDeleteMemberModal();
       loadAllMembers();
       loadDirectory();
       loadFieldAttendance();
@@ -4644,5 +5051,45 @@
     }
 
   </script>
+
+
+  <!-- DELETE MEMBER CONFIRMATION MODAL -->
+  <div id="delete-member-modal" class="hidden" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+    <div class="card" style="max-width: 420px; width: 100%; margin: 0; border-top: 4px solid #dc2626;">
+      <h3 style="margin-top: 0; color: #b91c1c;">⚠️ Permanently Delete Member</h3>
+      <p style="font-size: 14px; margin-bottom: 8px;">
+        You are about to permanently remove their login, profile, and posts:
+      </p>
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px; margin-bottom: 12px; font-size: 14px;">
+        <strong id="del-modal-label">Member Name</strong>
+      </div>
+      <p style="font-size: 13px; color: #475569; margin-bottom: 10px;">
+        This action cannot be undone. Type <strong>DELETE</strong> below to unlock the delete button:
+      </p>
+      <input
+        type="text"
+        id="del-modal-confirm-input"
+        autocomplete="off"
+        autocapitalize="characters"
+        placeholder="Type DELETE to confirm"
+        oninput="checkDeleteMemberInput()"
+      />
+      <p id="del-modal-error" style="color: #b91c1c; font-size: 13px; margin: 4px 0;"></p>
+      <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <button type="button" class="secondary" onclick="closeDeleteMemberModal()" style="flex: 1;">Cancel</button>
+        <button
+          type="button"
+          id="del-modal-confirm-btn"
+          disabled
+          onclick="confirmDeleteMember()"
+          style="flex: 1; background: #dc2626; opacity: 0.45; cursor: not-allowed;"
+        >
+          Delete Member
+        </button>
+      </div>
+    </div>
+  </div>
+
+
 </body>
 </html>
